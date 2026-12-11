@@ -1,6 +1,8 @@
 import React, { useEffect, useState, useCallback, useRef } from 'react'
-import { configured, rpc, getToken, setToken, setSessionExpiredHandler } from './api.js'
+import { configured, rpc, getToken, setToken, getDevice, setSessionExpiredHandler, setDeviceInvalidHandler } from './api.js'
+import { setTimezone } from './format.js'
 import Login from './pages/Login.jsx'
+import Aktivasi from './pages/Aktivasi.jsx'
 import Kasir from './pages/Kasir.jsx'
 import Shift from './pages/Shift.jsx'
 import Belanja from './pages/Belanja.jsx'
@@ -33,11 +35,17 @@ export default function App() {
   const [me, setMe] = useState(null)
   const [checking, setChecking] = useState(true)
   const [tab, setTab] = useState('kasir')
+  const [hasDevice, setHasDevice] = useState(Boolean(getDevice()))
+  const [notice, setNotice] = useState('')
   const idleTimer = useRef(null)
 
   const refreshMe = useCallback(async () => {
-    if (!getToken()) { setMe(null); setChecking(false); return }
-    try { setMe(await rpc('pos_me')) } catch { setMe(null) } finally { setChecking(false) }
+    if (!getToken() || !getDevice()) { setMe(null); setChecking(false); return }
+    try {
+      const m = await rpc('pos_me')
+      setTimezone(m.settings?.timezone)
+      setMe(m)
+    } catch (e) { setMe(null); setNotice(e.message) } finally { setChecking(false) }
   }, [])
 
   const logout = useCallback(async () => {
@@ -45,7 +53,11 @@ export default function App() {
     setToken(null); setMe(null); setTab('kasir')
   }, [])
 
-  useEffect(() => { setSessionExpiredHandler(() => setMe(null)); refreshMe() }, [refreshMe])
+  useEffect(() => {
+    setSessionExpiredHandler(() => setMe(null))
+    setDeviceInvalidHandler(() => { setMe(null); setHasDevice(false) })
+    refreshMe()
+  }, [refreshMe])
 
   // Logout otomatis jika tidak ada aktivitas, supaya pegawai lain tidak memakai akun orang lain.
   useEffect(() => {
@@ -69,7 +81,14 @@ export default function App() {
     )
   }
   if (checking) return <div className="center-page muted">Memuat...</div>
-  if (!me) return <Login onLogin={(token) => { setToken(token); setChecking(true); refreshMe() }} />
+  if (!hasDevice) {
+    const startMode = window.location.pathname.startsWith('/daftar') ? 'daftar' : 'aktifkan'
+    return <Aktivasi startMode={startMode} onActivated={() => { setHasDevice(true); setNotice(''); if (window.location.pathname !== '/') window.history.replaceState(null, '', '/') }} />
+  }
+  if (!me) {
+    return <Login notice={notice} onForgetDevice={() => { setToken(null); setHasDevice(false) }}
+      onLogin={(token) => { setToken(token); setNotice(''); setChecking(true); refreshMe() }} />
+  }
 
   const isOwner = me.staff.role === 'owner'
   const tabs = TABS.filter((t) => !t.owner || isOwner)
@@ -90,6 +109,9 @@ export default function App() {
           <button className="ghost" onClick={logout}>Keluar</button>
         </div>
       </header>
+      {isOwner && me.settings?.days_left != null && me.settings.days_left <= 7 && (
+        <div className="warn-box banner">Masa langganan berakhir {me.settings.days_left <= 0 ? 'hari ini' : `dalam ${me.settings.days_left} hari`} ({me.settings.active_until}). Hubungi admin aplikasi untuk memperpanjang.</div>
+      )}
       <main className="content">
         <Active me={me} refreshMe={refreshMe} goTo={setTab} />
       </main>

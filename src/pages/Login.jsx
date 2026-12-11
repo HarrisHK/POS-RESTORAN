@@ -1,8 +1,8 @@
 import React, { useEffect, useState } from 'react'
-import { rpc } from '../api.js'
+import { rpc, setDevice } from '../api.js'
 import { PinPad, Err } from '../components/ui.jsx'
 
-export default function Login({ onLogin }) {
+export default function Login({ onLogin, onForgetDevice, notice }) {
   const [list, setList] = useState(null)
   const [err, setErr] = useState('')
   const [sel, setSel] = useState(null)
@@ -10,22 +10,30 @@ export default function Login({ onLogin }) {
   const [busy, setBusy] = useState(false)
 
   useEffect(() => {
-    rpc('pos_staff_list', {}, { auth: false }).then(setList).catch((e) => setErr(e.message))
+    rpc('pos_staff_list', {}, { auth: 'device' }).then(setList).catch((e) => setErr(e.message))
   }, [])
 
   const submit = async () => {
     if (pin.length < 4 || busy) return
     setBusy(true); setErr('')
     try {
-      const r = await rpc('pos_login', { p_staff_id: sel.id, p_pin: pin }, { auth: false })
+      const r = await rpc('pos_login', { p_staff_id: sel.id, p_pin: pin }, { auth: 'device' })
       onLogin(r.token)
     } catch (e) { setErr(e.message); setPin('') } finally { setBusy(false) }
+  }
+
+  const forget = () => {
+    if (!window.confirm('Lepas perangkat ini dari restoran? Untuk memakainya lagi, owner perlu login dengan email dan password.')) return
+    setDevice(null)
+    onForgetDevice()
   }
 
   return (
     <div className="center-page">
       <div className="card login">
         <h2>{list?.restaurant || 'POS Restoran'}</h2>
+        {notice && <div className="warn-box">{notice}</div>}
+        {list?.blocked && <div className="warn-box">{list.blocked}</div>}
         {!sel ? (
           <>
             <p className="muted">Pilih nama Anda</p>
@@ -36,7 +44,6 @@ export default function Login({ onLogin }) {
                 </button>
               ))}
             </div>
-            {list && list.staff.length === 0 && <p>Belum ada pegawai. Buat akun owner dulu (lihat README).</p>}
           </>
         ) : (
           <>
@@ -46,6 +53,7 @@ export default function Login({ onLogin }) {
           </>
         )}
         <Err>{err}</Err>
+        <p className="muted small center">{list?.device ? `Perangkat: ${list.device} · ` : ''}<button className="link" onClick={forget}>Lepas perangkat</button></p>
       </div>
     </div>
   )
