@@ -92,8 +92,8 @@ function CloseShift({ onClose, onDone }) {
       <p className="muted small">Hitung semua uang tunai di laci sekarang. Jumlah yang seharusnya tidak ditampilkan; selisihnya akan dilihat owner.</p>
       <div className="denoms">
         {DENOMS.map((d) => (
-          <label key={d} className="inline">{rp(d)} ×
-            <input inputMode="numeric" maxLength={4} value={counts[d] || ''} onChange={(e) => setCounts({ ...counts, [d]: e.target.value.replace(/\D/g, '').slice(0, 4) })} />
+          <label key={d} className="inline"><span className="denom-label">{rp(d)} ×</span>
+            <input inputMode="numeric" maxLength={5} value={counts[d] || ''} onChange={(e) => setCounts({ ...counts, [d]: e.target.value.replace(/\D/g, '').slice(0, 5) })} />
           </label>
         ))}
       </div>
