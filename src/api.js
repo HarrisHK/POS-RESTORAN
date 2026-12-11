@@ -14,7 +14,8 @@ export function setToken(t) { t ? localStorage.setItem(TOKEN_KEY, t) : localStor
 export async function rpc(fn, params = {}, { auth = true } = {}) {
   const body = auth ? { p_token: getToken(), ...params } : params
   const headers = { 'Content-Type': 'application/json', apikey: KEY }
-  // Kunci lama (JWT) juga dikirim sebagai Authorization; kunci publishable cukup di apikey.
+  // Kunci publishable (sb_publishable_...) cukup di header apikey dan tidak boleh dikirim sebagai Authorization.
+  // Kunci anon lama (JWT, diawali eyJ) juga dikirim sebagai Authorization.
   if (KEY && KEY.startsWith('eyJ')) headers.Authorization = `Bearer ${KEY}`
   let res
   try {

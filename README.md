@@ -38,14 +38,17 @@ Butuh akun gratis di [Supabase](https://supabase.com) (database) dan [Vercel](ht
    ```sql
    select pos.create_owner('Harris', '123456');
    ```
-4. Buka **Project Settings > API Keys** (atau **API**). Catat **Project URL** dan **anon public key** (atau **publishable key**).
+4. Catat dua hal ini:
+   - **Project URL**: klik tombol hijau **Connect** di bagian atas, atau buka **Project Settings > Data API**. Bentuknya `https://xxxxxxxx.supabase.co`.
+   - **Publishable key**: di **Project Settings > API Keys**, bagian *Publishable key*, salin yang diawali `sb_publishable_...`. (Kunci lama "anon" di *View legacy API keys* juga bisa, tapi akan dihentikan Supabase tahun 2027.)
+   - **Jangan pakai Secret key** (`sb_secret_...`). Kunci itu tidak boleh dimasukkan ke aplikasi web.
 
 ### 2. Web di Vercel
 1. Di Vercel: **Add New > Project**, pilih repo `pos-restoran` dari GitHub.
 2. Framework: **Vite** (terdeteksi otomatis).
 3. Di **Environment Variables** tambahkan:
    - `VITE_SUPABASE_URL` = Project URL dari Supabase
-   - `VITE_SUPABASE_ANON_KEY` = anon / publishable key
+   - `VITE_SUPABASE_ANON_KEY` = publishable key (`sb_publishable_...`)
 4. Klik **Deploy**. Setelah selesai, Anda dapat alamat seperti `https://pos-restoran-xxx.vercel.app`. Buka di tablet kasir dan tambahkan ke layar utama (menu browser > "Tambahkan ke layar utama").
 
 ### 3. Isi data awal (login sebagai owner)
