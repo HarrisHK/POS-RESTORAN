@@ -93,7 +93,7 @@ function CloseShift({ onClose, onDone }) {
       <div className="denoms">
         {DENOMS.map((d) => (
           <label key={d} className="inline">{rp(d)} ×
-            <input inputMode="numeric" value={counts[d] || ''} onChange={(e) => setCounts({ ...counts, [d]: e.target.value.replace(/\D/g, '') })} />
+            <input inputMode="numeric" maxLength={4} value={counts[d] || ''} onChange={(e) => setCounts({ ...counts, [d]: e.target.value.replace(/\D/g, '').slice(0, 4) })} />
           </label>
         ))}
       </div>

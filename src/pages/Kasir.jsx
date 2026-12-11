@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react'
+import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { rpc } from '../api.js'
 import { rp, time, METHOD_LABEL } from '../format.js'
 import { Modal, OwnerApproval, useLoad, MoneyInput, Err } from '../components/ui.jsx'
@@ -16,6 +16,13 @@ export default function Kasir({ me, goTo }) {
   const [selId, setSelId] = useState(null)   // order terpilih
   const [mode, setMode] = useState(null)     // 'new' | 'add' | null
   const [err, setErr] = useState('')
+  const mainRef = useRef(null)
+  // Di HP daftar order ada di atas: gulir ke detail/keranjang saat order dipilih.
+  useEffect(() => {
+    if ((selId || mode) && window.innerWidth <= 900 && mainRef.current) {
+      mainRef.current.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    }
+  }, [selId, mode])
 
   if (!me.shift) {
     return (
@@ -38,7 +45,7 @@ export default function Kasir({ me, goTo }) {
   }
 
   return (
-    <div className="kasir">
+    <div className={'kasir' + (mode ? ' in-cart' : '')}>
       <aside className="order-list">
         <button className="primary full" onClick={() => { setSelId(null); setMode('new') }}>+ Order baru</button>
         <h4>Belum bayar ({open.length})</h4>
@@ -47,7 +54,7 @@ export default function Kasir({ me, goTo }) {
         {done.map((o) => <OrderRow key={o.id} o={o} active={o.id === selId} onClick={() => { setSelId(o.id); setMode(null) }} />)}
         <Err>{orders.error}</Err>
       </aside>
-      <section className="order-main">
+      <section className="order-main" ref={mainRef}>
         <Err>{err || menu.error}</Err>
         {mode && (
           <Cart
@@ -89,8 +96,11 @@ function Cart({ menu, title, withLabel, onSubmit, onCancel }) {
   const [cart, setCart] = useState([]) // {menu_item_id, name, price, qty, note}
   const [cat, setCat] = useState('Semua')
   const [busy, setBusy] = useState(false)
+  const [q, setQ] = useState('')
+  const cartRef = useRef(null)
   const cats = useMemo(() => ['Semua', ...new Set(menu.map((m) => m.category))], [menu])
-  const shown = menu.filter((m) => cat === 'Semua' || m.category === cat)
+  const shown = menu.filter((m) => (cat === 'Semua' || m.category === cat) && (!q || m.name.toLowerCase().includes(q.toLowerCase())))
+  const count = cart.reduce((s, x) => s + x.qty, 0)
   const add = (m) => setCart((c) => {
     const i = c.findIndex((x) => x.menu_item_id === m.id && !x.note)
     if (i >= 0) return c.map((x, j) => (j === i ? { ...x, qty: x.qty + 1 } : x))
@@ -107,6 +117,7 @@ function Cart({ menu, title, withLabel, onSubmit, onCancel }) {
   return (
     <div className="cart-wrap">
       <div className="menu-pane">
+        <input type="search" placeholder="Cari menu..." value={q} onChange={(e) => setQ(e.target.value)} />
         <div className="chips">{cats.map((c) => <button key={c} className={c === cat ? 'active' : ''} onClick={() => setCat(c)}>{c}</button>)}</div>
         <div className="menu-grid">
           {shown.map((m) => (
@@ -115,7 +126,12 @@ function Cart({ menu, title, withLabel, onSubmit, onCancel }) {
           {menu.length === 0 && <p className="muted">Belum ada menu. Owner bisa menambah di tab Menu.</p>}
         </div>
       </div>
-      <div className="cart card">
+      {count > 0 && (
+        <button className="primary cart-sticky" onClick={() => cartRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })}>
+          {count} item · {rp(total)} · Lihat pesanan ↓
+        </button>
+      )}
+      <div className="cart card" ref={cartRef}>
         <h3>{title}</h3>
         {withLabel && <input placeholder="Meja / nama pelanggan / bungkus" value={label} onChange={(e) => setLabel(e.target.value)} />}
         {cart.map((x, i) => (
