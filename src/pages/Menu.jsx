@@ -26,8 +26,12 @@ export default function Menu() {
       </div>
       <p className="muted small">Resep = bahan yang terpakai untuk 1 porsi. Stok bahan otomatis berkurang setiap menu terjual, jadi bisa dibandingkan dengan hasil belanja dan hitung fisik.</p>
       <Err>{menu.error}</Err>
-      <input type="search" className="menu-search" placeholder="Cari nama menu atau kategori…" value={q} onChange={(e) => setQ(e.target.value)} />
-      <div className="chips">{cats.map((c) => <button key={c} className={c === cat ? 'active' : ''} onClick={() => setCat(c)}>{c}</button>)}</div>
+      <div className="menu-filter">
+        <select value={cat} onChange={(e) => setCat(e.target.value)} aria-label="Kategori">
+          {cats.map((c) => <option key={c} value={c}>{c === 'Semua' ? 'Semua kategori' : c}</option>)}
+        </select>
+        <input type="search" placeholder="Cari nama menu atau kategori…" value={q} onChange={(e) => setQ(e.target.value)} />
+      </div>
       {(word || cat !== 'Semua') && <p className="muted small">Menampilkan {shown.length} dari {all.length} menu</p>}
       <table className="tbl">
         <thead><tr><th>Menu</th><th>Kategori</th><th className="r">Harga</th><th>Resep per porsi</th><th></th></tr></thead>
