@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react'
+import React, { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import { rpc } from '../api.js'
 import { rp, time, METHOD_LABEL } from '../format.js'
 import { Modal, OwnerApproval, useLoad, MoneyInput, Err } from '../components/ui.jsx'
@@ -25,11 +25,12 @@ export default function Kasir({ me, goTo }) {
   const [err, setErr] = useState('')
   const mainRef = useRef(null)
   // Di HP daftar order ada di atas: gulir ke detail/keranjang saat order dipilih.
+  const narrow = useNarrow(900)
   useEffect(() => {
-    if ((selId || mode) && window.innerWidth <= 900 && mainRef.current) {
-      mainRef.current.scrollIntoView({ behavior: 'smooth', block: 'start' })
-    }
-  }, [selId, mode])
+    if (!narrow) return
+    if (mode && mainRef.current) mainRef.current.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    else if (selId) document.querySelector('.order-row.active')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  }, [selId, mode, narrow])
 
   if (!me.shift) {
     return (
@@ -51,14 +52,27 @@ export default function Kasir({ me, goTo }) {
     if (o) setSelId(o.id)
   }
 
+  // Di HP detail order dibuka langsung di bawah order yang diketuk (ketuk lagi untuk menutup).
+  const row = (o) => {
+    const active = o.id === selId
+    return (
+      <Fragment key={o.id}>
+        <OrderRow o={o} active={active} onClick={() => { setSelId(narrow && active && !mode ? null : o.id); setMode(null) }} />
+        {narrow && active && !mode && (
+          <div className="order-inline"><OrderDetail o={o} me={me} onAdd={() => setMode('add')} onChanged={afterChange} /></div>
+        )}
+      </Fragment>
+    )
+  }
+
   return (
     <div className={'kasir' + (mode ? ' in-cart' : '')}>
       <aside className="order-list">
         <button className="primary full" onClick={() => { setSelId(null); setMode('new') }}>+ Order baru</button>
         <h4>Belum bayar ({open.length})</h4>
-        {open.map((o) => <OrderRow key={o.id} o={o} active={o.id === selId} onClick={() => { setSelId(o.id); setMode(null) }} />)}
+        {open.map(row)}
         <h4>Hari ini</h4>
-        {done.map((o) => <OrderRow key={o.id} o={o} active={o.id === selId} onClick={() => { setSelId(o.id); setMode(null) }} />)}
+        {done.map(row)}
         <Err>{orders.error}</Err>
       </aside>
       <section className="order-main" ref={mainRef}>
@@ -82,8 +96,8 @@ export default function Kasir({ me, goTo }) {
             }}
           />
         )}
-        {!mode && sel && <OrderDetail o={sel} me={me} onAdd={() => setMode('add')} onChanged={afterChange} />}
-        {!mode && !sel && <div className="card muted">Pilih order di kiri atau buat order baru.</div>}
+        {!mode && !narrow && sel && <OrderDetail o={sel} me={me} onAdd={() => setMode('add')} onChanged={afterChange} />}
+        {!mode && !narrow && !sel && <div className="card muted">Pilih order di kiri atau buat order baru.</div>}
       </section>
     </div>
   )
@@ -354,4 +368,14 @@ function PayDialog({ o, onClose, onPaid }) {
       </button>
     </Modal>
   )
+}
+
+function useNarrow(px) {
+  const q = `(max-width: ${px}px)`
+  const [n, setN] = useState(() => window.matchMedia(q).matches)
+  useEffect(() => {
+    const m = window.matchMedia(q); const f = () => setN(m.matches)
+    m.addEventListener('change', f); return () => m.removeEventListener('change', f)
+  }, [q])
+  return n
 }

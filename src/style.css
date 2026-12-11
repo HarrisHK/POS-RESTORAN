@@ -183,3 +183,22 @@ button.link { background: none; border: none; padding: 0; color: var(--primary);
   .order-items td:first-child { min-width: 0; }
   .tbl td.wrap-ok { white-space: normal; min-width: 180px; }
 }
+
+/* HP: daftar order selebar layar, detail terbuka di bawah order yang diketuk */
+.order-inline { margin: -2px 0 8px; }
+.order-inline .card { border: 2px solid var(--primary); border-top: none; border-radius: 0 0 10px 10px; margin: 0; }
+@media (max-width: 900px) {
+  .order-list { max-height: none; overflow: visible; width: 100%; }
+  .order-row { width: 100%; padding: 10px 12px; }
+  .order-row.active { border-radius: 10px 10px 0 0; }
+}
+.kasir > * { min-width: 0; }
+@media (max-width: 900px) { .kasir { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 600px) {
+  .order-items, .order-items tbody { display: block; }
+  .order-items tr { display: grid; grid-template-columns: auto 1fr auto; gap: 4px 10px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--line); }
+  .order-items td { display: block; padding: 0; border: none; }
+  .order-items td:nth-child(4) { grid-column: 1 / -1; text-align: right; }
+  .order-items td:nth-child(4):empty { display: none; }
+}
+.order-row { scroll-margin-top: 120px; }
