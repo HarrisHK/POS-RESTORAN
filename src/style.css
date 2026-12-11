@@ -169,3 +169,15 @@ button.link { background: none; border: none; padding: 0; color: var(--primary);
   .kasir.in-cart .order-list { display: none; }
   .cart-sticky { display: block; position: sticky; bottom: 8px; z-index: 4; width: 100%; font-weight: 600; box-shadow: 0 4px 12px rgba(0,0,0,.2); }
 }
+
+/* Uang dan angka selalu satu baris; tabel di HP digeser ke samping, tidak menumpuk ke bawah */
+.tbl td.r, .tbl th.r { white-space: nowrap; }
+.card { overflow-x: auto; }
+@media (max-width: 600px) {
+  .tbl th, .tbl td { white-space: nowrap; padding: 6px 8px; }
+  .tbl td:first-child { white-space: normal; min-width: 120px; }
+  .order-items td { white-space: normal; }
+  .order-items td.r, .order-items td.nowrap { white-space: nowrap; }
+  .order-items td:first-child { min-width: 0; }
+  .tbl td.wrap-ok { white-space: normal; min-width: 180px; }
+}

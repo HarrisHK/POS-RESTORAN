@@ -185,7 +185,7 @@ function OrderDetail({ o, me, onAdd, onChanged }) {
         <span className={'badge ' + o.status}>{o.status === 'open' ? 'Belum bayar' : o.status === 'paid' ? 'Lunas' : 'Dibatalkan'}</span>
       </div>
       <p className="muted small">Dibuat {time(o.created_at)} oleh {o.created_by}{o.paid_at ? ` · dibayar ${time(o.paid_at)} (${METHOD_LABEL[o.payment_method]}) oleh ${o.paid_by}` : ''}</p>
-      <table className="tbl">
+      <table className="tbl order-items">
         <tbody>
           {o.items.map((i) => (
             <tr key={i.id} className={i.status === 'void' ? 'void' : ''}>

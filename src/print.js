@@ -60,7 +60,7 @@ export function printReceipt(r) {
   const s = r.settings || {}
   const items = r.items.filter((i) => i.status === 'active').map((i) => `
     <div>${esc(i.name)}</div>
-    <div class="row"><span>&nbsp;${i.qty} x ${rp(i.price).replace('Rp ', '')}</span><span>${rp(i.qty * i.price).replace('Rp ', '')}</span></div>`).join('')
+    <div class="row"><span>&nbsp;${i.qty} x ${rp(i.price).replace(/^Rp\s/, '')}</span><span>${rp(i.qty * i.price).replace(/^Rp\s/, '')}</span></div>`).join('')
   const unpaid = r.status === 'open'
   const voided = r.status === 'void'
   printHtml(`
