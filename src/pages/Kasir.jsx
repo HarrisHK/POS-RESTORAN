@@ -6,6 +6,13 @@ import { printKitchenTicket, printReceipt, getAutoKitchen } from '../print.js'
 
 async function sendToKitchen(orderId) {
   const t = await rpc('pos_kitchen_ticket', { p_order_id: orderId })
+  if (getAutoKitchen() && t.ticket_no > 1) {
+    // Tiket tambahan: sertakan juga ringkasan pesanan sebelumnya di meja yang sama.
+    try {
+      const o = await rpc('pos_order_get', { p_order_id: orderId })
+      t.previous = o.items.filter((i) => i.status === 'active' && i.ticket_no != null && i.ticket_no < t.ticket_no)
+    } catch { /* tetap cetak item baru */ }
+  }
   if (getAutoKitchen()) printKitchenTicket(t)
   return t
 }
