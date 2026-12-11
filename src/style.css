@@ -202,3 +202,8 @@ button.link { background: none; border: none; padding: 0; color: var(--primary);
   .order-items td:nth-child(4):empty { display: none; }
 }
 .order-row { scroll-margin-top: 120px; }
+/* Tutup shift: kotak isian menempel ke nominalnya, jarak lebar antar kolom */
+.denoms { grid-template-columns: repeat(auto-fill, minmax(150px, max-content)); gap: 8px 32px; }
+.denoms label.inline { justify-content: flex-start; gap: 6px; }
+.denom-label { flex: 0 0 auto; }
+.denoms label.inline input { text-align: left; }
