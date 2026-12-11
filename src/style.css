@@ -207,3 +207,4 @@ button.link { background: none; border: none; padding: 0; color: var(--primary);
 .denoms label.inline { justify-content: flex-start; gap: 6px; }
 .denom-label { flex: 0 0 auto; }
 .denoms label.inline input { text-align: left; }
+.menu-search { margin: 4px 0 8px; }

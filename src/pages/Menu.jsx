@@ -1,4 +1,4 @@
-import React, { useState } from 'react'
+import React, { useMemo, useState } from 'react'
 import { rpc } from '../api.js'
 import { rp, num } from '../format.js'
 import { useLoad, Err, Modal, MoneyInput } from '../components/ui.jsx'
@@ -9,9 +9,16 @@ export default function Menu() {
   const ings = useLoad(() => rpc('pos_ingredient_list'), [])
   const [edit, setEdit] = useState(null)
   const [importing, setImporting] = useState(false)
+  const [cat, setCat] = useState('Semua')
+  const [q, setQ] = useState('')
+  const all = menu.data || []
+  const cats = useMemo(() => ['Semua', ...[...new Set(all.map((m) => m.category || 'Lainnya'))].sort((a, b) => a.localeCompare(b, 'id'))], [all])
+  const word = q.trim().toLowerCase()
+  const shown = all.filter((m) => (cat === 'Semua' || (m.category || 'Lainnya') === cat) &&
+    (!word || m.name.toLowerCase().includes(word) || (m.category || '').toLowerCase().includes(word)))
   return (
     <div className="card">
-      <div className="row between wrap gap"><h3>Menu & resep ({(menu.data || []).length})</h3>
+      <div className="row between wrap gap"><h3>Menu & resep ({all.length})</h3>
         <div className="row gap">
           <button onClick={() => setImporting(true)}>Impor dari Excel</button>
           <button className="primary" onClick={() => setEdit({ name: '', category: '', price: '', active: true, recipe: [] })}>+ Menu baru</button>
@@ -19,10 +26,14 @@ export default function Menu() {
       </div>
       <p className="muted small">Resep = bahan yang terpakai untuk 1 porsi. Stok bahan otomatis berkurang setiap menu terjual, jadi bisa dibandingkan dengan hasil belanja dan hitung fisik.</p>
       <Err>{menu.error}</Err>
+      <input type="search" className="menu-search" placeholder="Cari nama menu atau kategori…" value={q} onChange={(e) => setQ(e.target.value)} />
+      <div className="chips">{cats.map((c) => <button key={c} className={c === cat ? 'active' : ''} onClick={() => setCat(c)}>{c}</button>)}</div>
+      {(word || cat !== 'Semua') && <p className="muted small">Menampilkan {shown.length} dari {all.length} menu</p>}
       <table className="tbl">
         <thead><tr><th>Menu</th><th>Kategori</th><th className="r">Harga</th><th>Resep per porsi</th><th></th></tr></thead>
         <tbody>
-          {(menu.data || []).map((m) => (
+          {shown.length === 0 && all.length > 0 && <tr><td colSpan={5} className="muted">Tidak ada menu yang cocok.</td></tr>}
+          {shown.map((m) => (
             <tr key={m.id} className={m.active ? '' : 'void'}>
               <td>{m.name}{!m.active && ' (nonaktif)'}</td><td>{m.category}</td><td className="r">{rp(m.price)}</td>
               <td className="small wrap-ok">{m.recipe.length ? m.recipe.map((r) => `${r.name} ${num(r.qty)} ${r.unit}`).join(', ') : <span className="warn">belum ada resep</span>}</td>
