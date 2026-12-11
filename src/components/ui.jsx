@@ -95,3 +95,13 @@ export function DateRange({ from, to, setFrom, setTo }) {
 }
 
 export function Err({ children }) { return children ? <div className="error">{children}</div> : null }
+
+// Kotak teks dengan tombol × untuk mengosongkan isi.
+export function ClearInput({ value, onChange, className = '', ...rest }) {
+  return (
+    <div className={'clear-input ' + className}>
+      <input {...rest} value={value} onChange={(e) => onChange(e.target.value)} />
+      {value ? <button type="button" className="clear-x" aria-label="Hapus isi" onClick={() => onChange('')}>×</button> : null}
+    </div>
+  )
+}

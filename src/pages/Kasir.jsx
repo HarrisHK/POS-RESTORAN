@@ -1,7 +1,7 @@
 import React, { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import { rpc } from '../api.js'
 import { rp, time, METHOD_LABEL } from '../format.js'
-import { Modal, OwnerApproval, useLoad, MoneyInput, Err } from '../components/ui.jsx'
+import { Modal, OwnerApproval, useLoad, MoneyInput, Err, ClearInput } from '../components/ui.jsx'
 import { printKitchenTicket, printReceipt, getAutoKitchen } from '../print.js'
 
 async function sendToKitchen(orderId) {
@@ -138,7 +138,7 @@ function Cart({ menu, title, withLabel, onSubmit, onCancel }) {
   return (
     <div className="cart-wrap">
       <div className="menu-pane">
-        <input type="search" placeholder="Cari menu..." value={q} onChange={(e) => setQ(e.target.value)} />
+        <ClearInput placeholder="Cari menu..." value={q} onChange={setQ} />
         <div className="chips">{cats.map((c) => <button key={c} className={c === cat ? 'active' : ''} onClick={() => setCat(c)}>{c}</button>)}</div>
         <div className="menu-grid">
           {shown.map((m) => (
@@ -154,7 +154,7 @@ function Cart({ menu, title, withLabel, onSubmit, onCancel }) {
       )}
       <div className="cart card" ref={cartRef}>
         <h3>{title}</h3>
-        {withLabel && <input placeholder="Meja / nama pelanggan / bungkus" value={label} onChange={(e) => setLabel(e.target.value)} />}
+        {withLabel && <ClearInput placeholder="Meja / nama pelanggan / bungkus" value={label} onChange={setLabel} />}
         {cart.map((x, i) => (
           <div key={i} className="cart-item">
             <div className="row between"><strong>{x.name}</strong><span>{rp(x.price * x.qty)}</span></div>
