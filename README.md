@@ -3,7 +3,16 @@
 Aplikasi kasir (POS) berbasis web untuk restoran kecil, dengan fokus utama **mencegah uang dan stok bocor**.
 Bisa dibuka di tablet, HP, atau laptop. Owner bisa memantau dari HP sendiri di mana saja.
 
+**Multi-resto:** satu aplikasi bisa dipakai banyak restoran sekaligus. Data setiap resto terkunci terpisah.
+Resto baru mendaftar sendiri di `/daftar`, lalu disetujui pemilik aplikasi di panel admin `/admin`.
+
 ## Fitur
+
+**Multi-resto dan langganan**
+- Pendaftaran resto baru di halaman `/daftar` (nama resto, owner, email, password, PIN owner).
+- Panel admin aplikasi di `/admin`: setujui pendaftaran, aktif/nonaktifkan resto, catat masa berlaku langganan, reset password owner, pantau ukuran database. Admin hanya melihat ringkasan (jumlah pegawai, perangkat, order), bukan isi transaksi resto.
+- Resto yang lewat masa berlakunya otomatis terkunci sampai diperpanjang. Datanya tetap tersimpan.
+- Setiap tablet/HP kasir harus diaktifkan sekali oleh owner (email + password). Owner bisa mencabut perangkat yang hilang di **Pengaturan**.
 
 **Kasir dan dapur**
 - Login per pegawai dengan PIN. Logout otomatis setelah 5 menit tidak dipakai.
@@ -34,10 +43,11 @@ Butuh akun gratis di [Supabase](https://supabase.com) (database) dan [Vercel](ht
 ### 1. Database di Supabase
 1. Buat project baru. Pilih region **Southeast Asia (Singapore)**. Simpan password database di tempat aman.
 2. Buka **SQL Editor** > New query. Salin seluruh isi file [`supabase/schema.sql`](supabase/schema.sql), tempel, lalu **Run**.
-3. Di query baru, buat akun owner (ganti nama dan PIN 6 angka Anda):
+3. Di query baru, buat akun admin aplikasi (ganti email dan password, minimal 8 karakter):
    ```sql
-   select pos.create_owner('Harris', '123456');
+   select pos.setup_admin('email@anda.com', 'password-anda');
    ```
+   Lupa password admin? Jalankan perintah yang sama dengan password baru.
 4. Catat dua hal ini:
    - **Project URL**: klik tombol hijau **Connect** di bagian atas, atau buka **Project Settings > Data API**. Bentuknya `https://xxxxxxxx.supabase.co`.
    - **Publishable key**: di **Project Settings > API Keys**, bagian *Publishable key*, salin yang diawali `sb_publishable_...`. (Kunci lama "anon" di *View legacy API keys* juga bisa, tapi akan dihentikan Supabase tahun 2027.)
@@ -49,17 +59,25 @@ Butuh akun gratis di [Supabase](https://supabase.com) (database) dan [Vercel](ht
 3. Di **Environment Variables** tambahkan:
    - `VITE_SUPABASE_URL` = Project URL dari Supabase
    - `VITE_SUPABASE_ANON_KEY` = publishable key (`sb_publishable_...`)
-4. Klik **Deploy**. Setelah selesai, Anda dapat alamat seperti `https://pos-restoran-xxx.vercel.app`. Buka di tablet kasir dan tambahkan ke layar utama (menu browser > "Tambahkan ke layar utama").
+4. Klik **Deploy**. Setelah selesai, Anda dapat alamat seperti `https://pos-restoran-xxx.vercel.app`.
 
-### 3. Isi data awal (login sebagai owner)
-1. **Pengaturan**: nama, alamat, telepon restoran untuk struk. Atur lebar kertas printer dan coba **Tes cetak**.
-2. **Bahan**: daftar bahan baku dengan satuan kecil (gram, ml, butir, porsi).
-3. **Menu**: menu, harga, dan resep per porsi. Untuk menu yang banyak, pakai **Impor dari Excel** (template bisa diunduh di dialog itu).
-4. **Pegawai**: tambah setiap pegawai dengan PIN masing-masing.
-5. **Stok**: lakukan stok opname pertama untuk mengisi stok awal.
+### 3. Daftarkan resto
+1. Buka `https://alamat-anda.vercel.app/daftar` di tablet kasir, isi data resto dan owner, lalu **Daftar**.
+2. Buka `https://alamat-anda.vercel.app/admin`, login dengan akun admin, lalu klik **Setujui** pada resto tersebut.
+3. Kembali ke tablet, login sebagai owner dengan PIN. Lalu isi:
+   - **Pengaturan**: alamat, telepon, zona waktu (WIB/WITA/WIT). Atur lebar kertas printer dan coba **Tes cetak**.
+   - **Bahan** dan **Menu** (bisa **Impor dari Excel**), **Pegawai** dengan PIN masing-masing.
+   - **Stok**: lakukan stok opname pertama untuk mengisi stok awal.
+4. Tablet/HP lain: buka alamat aplikasi, pilih **Aktifkan perangkat ini**, masukkan email dan password owner.
 
 #### Memperbarui aplikasi
 Vercel otomatis memasang versi terbaru setiap ada perubahan di repo. Jika pembaruan menyebut **"perlu update database"**, buka Supabase > SQL Editor, tempel ulang seluruh isi `supabase/schema.sql`, lalu Run. File ini aman dijalankan berulang kali: data yang ada tidak terhapus.
+
+#### Pindah dari versi satu resto
+Menjalankan ulang `schema.sql` di database versi lama otomatis menjadikan semua data lama sebagai resto pertama (status aktif, tanpa batas waktu). Tidak ada data yang dihapus, PIN pegawai tetap. Setelah itu jalankan `select pos.setup_admin(...)`: akun tersebut sekaligus menjadi akun owner resto pertama. Semua tablet perlu diaktifkan ulang satu kali.
+
+## Biaya paket gratis
+Paket gratis Supabase cukup untuk uji coba beberapa resto: database 500 MB (pantau di panel admin; foto nota sekitar 100 KB per lembar). Project gratis tidur jika 7 hari tidak dipakai sama sekali. Untuk jualan sungguhan, naik ke paket berbayar supaya ada backup harian.
 
 ## Printer struk
 Aplikasi mencetak lewat dialog cetak browser, ukuran 58 mm atau 80 mm.
@@ -80,6 +98,9 @@ Aplikasi mencetak lewat dialog cetak browser, ukuran 58 mm atau 80 mm.
 ## Keamanan teknis
 
 - Semua tabel ada di schema `pos` yang tidak dibuka ke API. Aplikasi hanya bisa memanggil fungsi `public.pos_*`, yang memeriksa sesi login dan peran setiap kali.
+- Setiap baris data punya `restaurant_id`. Fungsi selalu menyaring dengan resto milik sesi yang login, dan foreign key gabungan `(restaurant_id, id)` membuat data satu resto tidak bisa menunjuk data resto lain. Uji otomatis mencoba mengakses data resto lain lewat setiap fungsi.
+- Sesi pegawai terikat ke perangkat yang diaktifkan owner. Mencabut perangkat langsung mengeluarkan semua sesi di perangkat itu.
+- Password email disimpan sebagai hash bcrypt; 5 kali salah mengunci akun 15 menit.
 - PIN disimpan sebagai hash bcrypt. 5 kali salah PIN mengunci akun 15 menit.
 - Log audit dan mutasi stok dikunci trigger database, tidak bisa diubah atau dihapus.
 - Alamat web dan anon key memang terlihat di browser; tanpa PIN yang benar tidak ada data yang bisa dibaca atau diubah.
@@ -107,3 +128,5 @@ Struktur:
 - QRIS dinamis yang otomatis terverifikasi (butuh payment gateway).
 - Persetujuan owner jarak jauh lewat HP.
 - Ekspor laporan ke Excel.
+- Multi-cabang dalam satu resto, logo di struk.
+- Tagihan langganan otomatis (payment gateway). Saat ini dicatat manual di panel admin.

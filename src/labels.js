@@ -11,6 +11,11 @@ export const ACTION_LABEL = {
   bahan_tambah: 'Tambah bahan', bahan_ubah: 'Ubah bahan',
   pegawai_tambah: 'Tambah pegawai', pegawai_ubah: 'Ubah pegawai', owner_dibuat: 'Owner dibuat',
   pengaturan_ubah: 'Ubah pengaturan', impor_menu: 'Impor menu dari Excel',
+  resto_daftar: 'Resto didaftarkan', migrasi_multi_resto: 'Pindah ke versi multi-resto',
+  perangkat_aktif: 'Perangkat diaktifkan', perangkat_cabut: 'Perangkat dicabut',
+  login_email_gagal: 'Login email gagal (password salah)', akun_ubah: 'Ubah email/password owner',
+  ganti_password_gagal: 'Ganti password gagal (password lama salah)',
+  admin_ubah_langganan: 'Admin aplikasi mengubah status langganan', admin_reset_password: 'Admin aplikasi mereset password owner',
 }
 
 const KEY_LABEL = {
@@ -20,6 +25,9 @@ const KEY_LABEL = {
   sumber: 'sumber', supplier: 'supplier', nama: 'nama', harga_lama: 'harga lama', harga_baru: 'harga baru',
   harga: 'harga', ke: 'cetakan ke', untuk: 'untuk', status_sebelum: 'status sebelumnya',
   sudah_ke_dapur: 'sudah ke dapur', tiket: 'tiket', subtotal: 'subtotal', peran: 'peran', aktif: 'aktif',
+  perangkat: 'perangkat', email: 'email', email_lama: 'email lama', email_baru: 'email baru', admin: 'admin',
+  status: 'status', status_lama: 'status lama', berlaku_sampai: 'berlaku sampai', berlaku_sampai_lama: 'berlaku sampai (lama)',
+  ganti_password: 'ganti password', zona_waktu: 'zona waktu', mode: 'mode',
 }
 const MONEY = new Set(['total', 'nilai', 'diterima', 'diskon', 'modal_awal', 'uang_dihitung', 'seharusnya', 'selisih', 'harga_lama', 'harga_baru', 'harga', 'subtotal', 'diskon_lama'])
 

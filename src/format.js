@@ -1,4 +1,6 @@
-export const TZ = 'Asia/Jakarta'
+// Zona waktu resto yang sedang login (WIB/WITA/WIT), diatur dari data pos_me.
+export let TZ = 'Asia/Jakarta'
+export function setTimezone(tz) { if (tz) TZ = tz }
 
 export function rp(n) {
   return 'Rp ' + Math.round(Number(n) || 0).toLocaleString('id-ID')
