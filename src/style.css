@@ -208,3 +208,9 @@ button.link { background: none; border: none; padding: 0; color: var(--primary);
 .denom-label { flex: 0 0 auto; }
 .denoms label.inline input { text-align: left; }
 .menu-search { margin: 4px 0 8px; }
+.menu-filter { display: flex; gap: 8px; margin: 4px 0 8px; flex-wrap: wrap; }
+.menu-filter select { flex: 0 1 200px; margin: 0; }
+.menu-filter input { flex: 1 1 200px; margin: 0; }
+.menu-filter { flex-wrap: nowrap; }
+.menu-filter select { flex: 0 0 40%; max-width: 220px; min-width: 0; }
+.menu-filter input { flex: 1 1 auto; min-width: 0; }
