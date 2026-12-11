@@ -25,7 +25,7 @@ export default function Menu() {
           {(menu.data || []).map((m) => (
             <tr key={m.id} className={m.active ? '' : 'void'}>
               <td>{m.name}{!m.active && ' (nonaktif)'}</td><td>{m.category}</td><td className="r">{rp(m.price)}</td>
-              <td className="small">{m.recipe.length ? m.recipe.map((r) => `${r.name} ${num(r.qty)} ${r.unit}`).join(', ') : <span className="warn">belum ada resep</span>}</td>
+              <td className="small wrap-ok">{m.recipe.length ? m.recipe.map((r) => `${r.name} ${num(r.qty)} ${r.unit}`).join(', ') : <span className="warn">belum ada resep</span>}</td>
               <td><button className="ghost small" onClick={() => setEdit({ ...m })}>Ubah</button></td>
             </tr>
           ))}

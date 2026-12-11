@@ -62,7 +62,7 @@ function Exceptions({ from, to }) {
       <table className="tbl">
         <tbody>
           {(r.data || []).map((e, i) => (
-            <tr key={i}><td className="nowrap">{dt(e.at)}</td><td><strong>{ACTION_LABEL[e.action] || e.action}</strong><div className="small">{detailText(e.details)}</div></td><td>{e.by}</td></tr>
+            <tr key={i}><td className="nowrap">{dt(e.at)}</td><td className="wrap-ok"><strong>{ACTION_LABEL[e.action] || e.action}</strong><div className="small">{detailText(e.details)}</div></td><td>{e.by}</td></tr>
           ))}
         </tbody>
       </table>
@@ -142,7 +142,7 @@ function Log({ from, to }) {
       <table className="tbl">
         <tbody>
           {(r.data || []).map((e) => (
-            <tr key={e.id}><td className="nowrap">{dt(e.at)}</td><td>{e.by || '-'}</td><td><strong>{ACTION_LABEL[e.action] || e.action}</strong><div className="small">{detailText(e.details)}</div></td></tr>
+            <tr key={e.id}><td className="nowrap">{dt(e.at)}</td><td>{e.by || '-'}</td><td className="wrap-ok"><strong>{ACTION_LABEL[e.action] || e.action}</strong><div className="small">{detailText(e.details)}</div></td></tr>
           ))}
         </tbody>
       </table>
