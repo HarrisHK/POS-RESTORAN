@@ -46,7 +46,13 @@ export function printKitchenTicket(t) {
     ${t.label ? `<div class="c big b">${esc(t.label)}</div>` : ''}
     <div class="c">${dt(t.printed_at)} · ${esc(t.by)}</div>
     ${t.ticket_no > 1 ? '<div class="c b">TAMBAHAN</div>' : ''}
-    <hr>${items}<hr>`)
+    <hr>${items}<hr>
+    ${t.previous && t.previous.length ? `
+      <div class="b">Sudah dipesan sebelumnya:</div>
+      ${t.previous.map((i) => `<div>${i.qty} x ${esc(i.name)}${i.note ? ` (${esc(i.note)})` : ''}</div>`).join('')}
+      <hr>
+      <div class="b">Total meja ini: ${t.previous.reduce((n, i) => n + i.qty, 0) + t.items.reduce((n, i) => n + i.qty, 0)} porsi</div>
+      <hr>` : ''}`)
   return true
 }
 
