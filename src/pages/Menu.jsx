@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react'
 import { rpc } from '../api.js'
 import { rp, num } from '../format.js'
-import { useLoad, Err, Modal, MoneyInput } from '../components/ui.jsx'
+import { useLoad, Err, Modal, MoneyInput, ClearInput } from '../components/ui.jsx'
 import ImportMenu from './ImportMenu.jsx'
 
 export default function Menu() {
@@ -30,7 +30,7 @@ export default function Menu() {
         <select value={cat} onChange={(e) => setCat(e.target.value)} aria-label="Kategori">
           {cats.map((c) => <option key={c} value={c}>{c === 'Semua' ? 'Semua kategori' : c}</option>)}
         </select>
-        <input type="search" placeholder="Cari nama menu atau kategori…" value={q} onChange={(e) => setQ(e.target.value)} />
+        <ClearInput className="grow" placeholder="Cari nama menu atau kategori…" value={q} onChange={setQ} />
       </div>
       {(word || cat !== 'Semua') && <p className="muted small">Menampilkan {shown.length} dari {all.length} menu</p>}
       <table className="tbl">

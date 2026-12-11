@@ -15,7 +15,7 @@ function printHtml(body) {
     @page { size: ${getPaper()}mm auto; margin: 0; }
     * { box-sizing: border-box; }
     body { margin: 0; padding: 2mm; width: ${w}; font: 12px/1.35 'Courier New', monospace; color: #000; }
-    .c { text-align: center; } .b { font-weight: bold; } .big { font-size: 16px; } .huge { font-size: 22px; }
+    .c { text-align: center; } .b { font-weight: bold; } .big { font-size: 16px; } .huge { font-size: 22px; } .sm { font-size: 10px; }
     .row { display: flex; justify-content: space-between; gap: 4px; }
     .row span:last-child { white-space: nowrap; }
     hr { border: 0; border-top: 1px dashed #000; margin: 4px 0; }
@@ -67,8 +67,8 @@ export function printReceipt(r) {
     ${r.print_no > 1 ? `<div class="c b rev">CETAK ULANG KE-${r.print_no}</div>` : ''}
     ${voided ? '<div class="c b rev">DIBATALKAN</div>' : ''}
     <div class="c b big">${esc(s.name)}</div>
-    ${s.address ? `<div class="c">${esc(s.address)}</div>` : ''}
-    ${s.phone ? `<div class="c">${esc(s.phone)}</div>` : ''}
+    ${s.address ? `<div class="c sm">${esc(s.address)}</div>` : ''}
+    ${s.phone ? `<div class="c sm">${esc(s.phone)}</div>` : ''}
     <hr>
     <div class="row"><span>No. ${r.no}</span><span>${dt(r.paid_at || r.created_at)}</span></div>
     ${r.label ? `<div>${esc(r.label)}</div>` : ''}
@@ -81,7 +81,7 @@ export function printReceipt(r) {
     ${r.payment_method ? `<div class="row"><span>${METHOD_LABEL[r.payment_method]}</span><span>${rp(r.amount_received)}</span></div>` : ''}
     ${r.payment_method === 'tunai' ? `<div class="row"><span>Kembali</span><span>${rp(r.amount_received - r.total)}</span></div>` : ''}
     <hr>
-    ${s.receipt_footer ? `<div class="c">${esc(s.receipt_footer)}</div>` : ''}
-    <div class="c">Minta struk setiap transaksi</div>
+    ${s.receipt_footer ? `<div class="c sm">${esc(s.receipt_footer)}</div>` : ''}
+    <div class="c sm">Minta struk setiap transaksi</div>
     <br>`)
 }
