@@ -5,11 +5,22 @@ import { MoneyInput, useLoad, Err, Modal } from '../components/ui.jsx'
 
 const DENOMS = [100000, 50000, 20000, 10000, 5000, 2000, 1000, 500, 200, 100]
 
-export default function Shift({ me, refreshMe }) {
+export default function Shift({ me, refreshMe, goTo }) {
   const [opening, setOpening] = useState('')
   const [err, setErr] = useState('')
   const [closing, setClosing] = useState(false)
   const [result, setResult] = useState(null)
+  const [unpaid, setUnpaid] = useState(null)
+  const [checking, setChecking] = useState(false)
+
+  // Cek order belum dibayar SEBELUM kasir menghitung uang (server tetap menolak juga).
+  const startClose = async () => {
+    setErr(''); setChecking(true)
+    try {
+      const open = (await rpc('pos_order_list')).filter((o) => o.status === 'open')
+      if (open.length) setUnpaid(open); else setClosing(true)
+    } catch (e) { setErr(e.message) } finally { setChecking(false) }
+  }
 
   if (!me.shift) {
     return (
@@ -38,9 +49,24 @@ export default function Shift({ me, refreshMe }) {
         <h3>Shift sedang berjalan</h3>
         <p>Dibuka {dt(me.shift.opened_at)} oleh {me.shift.opened_by}</p>
         <p>Modal awal: <strong>{rp(me.shift.opening_cash)}</strong></p>
-        <button className="danger full" onClick={() => setClosing(true)}>Tutup shift</button>
+        <Err>{err}</Err>
+        <button className="danger full" disabled={checking} onClick={startClose}>{checking ? 'Memeriksa order…' : 'Tutup shift'}</button>
       </div>
       <CashMoves />
+      {unpaid && (
+        <Modal title="Belum bisa tutup shift" onClose={() => setUnpaid(null)}>
+          <div className="warn-box">Masih ada {unpaid.length} order belum dibayar. Selesaikan pembayaran atau batalkan dulu, baru tutup shift.</div>
+          <table className="tbl"><tbody>
+            {unpaid.map((o) => (
+              <tr key={o.id}><td><strong>#{o.no}</strong> {o.label}{o.pending > 0 ? <span className="badge open"> draf</span> : null}</td><td className="r">{rp(o.total)}</td><td className="r">{time(o.created_at)}</td></tr>
+            ))}
+          </tbody></table>
+          <div className="actions">
+            {goTo && <button className="primary" onClick={() => { setUnpaid(null); goTo('kasir') }}>Buka halaman Order</button>}
+            <button onClick={() => setUnpaid(null)}>Tutup</button>
+          </div>
+        </Modal>
+      )}
       {closing && <CloseShift me={me} onClose={() => setClosing(false)} onDone={async (r) => { setResult(r); setClosing(false); await refreshMe() }} />}
     </div>
   )
