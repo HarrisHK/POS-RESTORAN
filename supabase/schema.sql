@@ -215,8 +215,10 @@ create table if not exists pos.order_items (
   price bigint not null,
   qty int not null check (qty > 0),
   note text not null default '',
-  status text not null default 'active' check (status in ('active', 'void')),
-  ticket_no int,               -- nomor tiket dapur saat item dicetak ke dapur
+  -- active = dipesan; void = dibatalkan setelah dikirim ke dapur (PIN owner);
+  -- removed = dihapus saat masih draf (belum dikirim ke dapur)
+  status text not null default 'active',
+  ticket_no int,               -- nomor tiket dapur; kosong = masih draf, belum dikirim ke dapur
   served_at timestamptz,
   created_by uuid not null references pos.staff(id),
   created_at timestamptz not null default clock_timestamp(),
@@ -367,6 +369,10 @@ begin
   end loop;
   alter table pos.audit_log alter column restaurant_id set default pos.rid_or_null();
 end $$;
+
+-- Item order: draf yang dihapus sebelum dikirim ke dapur berstatus 'removed'.
+alter table pos.order_items drop constraint if exists order_items_status_check;
+select pos.add_constraint('pos.order_items', 'order_items_status_check2', 'check (status in (''active'', ''void'', ''removed''))');
 
 -- Satu id hanya bisa dirujuk bersama resto pemiliknya.
 select pos.add_constraint('pos.staff', 'staff_rid_id', 'unique (restaurant_id, id)');
@@ -701,7 +707,9 @@ create or replace function pos.order_json(p_order uuid) returns jsonb language s
         'qty', i.qty, 'note', i.note, 'status', i.status, 'ticket_no', i.ticket_no,
         'served_at', i.served_at, 'void_reason', i.void_reason, 'created_at', i.created_at
       ) order by i.created_at, i.name)
-      from pos.order_items i where i.restaurant_id = o.restaurant_id and i.order_id = o.id), '[]'::jsonb)
+      from pos.order_items i where i.restaurant_id = o.restaurant_id and i.order_id = o.id and i.status <> 'removed'), '[]'::jsonb),
+    'pending', (select count(*) from pos.order_items i where i.restaurant_id = o.restaurant_id and i.order_id = o.id
+                and i.status = 'active' and i.ticket_no is null)
   )
   from pos.orders o
   join pos.staff cb on cb.id = o.created_by
@@ -1290,6 +1298,7 @@ declare s pos.staff; o pos.orders; v_ticket int; v_items jsonb;
 begin
   s := pos.auth(p_token);
   o := pos.get_order(p_order_id);
+  if o.status <> 'open' then raise exception 'Order sudah dibayar atau dibatalkan'; end if;
   select coalesce(max(ticket_no), 0) + 1 into v_ticket from pos.order_items
   where restaurant_id = s.restaurant_id and order_id = o.id;
   with upd as (
@@ -1315,7 +1324,8 @@ begin
   s := pos.auth(p_token);
   o := pos.get_order(p_order_id);
   select jsonb_agg(jsonb_build_object('name', name, 'qty', qty, 'note', note) order by created_at, name)
-  into v_items from pos.order_items where restaurant_id = s.restaurant_id and order_id = o.id and status = 'active';
+  into v_items from pos.order_items
+  where restaurant_id = s.restaurant_id and order_id = o.id and status = 'active' and ticket_no is not null;
   perform pos.log(s.id, 'tiket_dapur_ulang', 'order', o.id::text, jsonb_build_object('no', o.no));
   return jsonb_build_object('order_no', o.no, 'label', o.label, 'ticket_no', null, 'reprint', true,
     'items', coalesce(v_items, '[]'::jsonb), 'printed_at', now(), 'by', s.name);
@@ -1341,7 +1351,8 @@ begin
   if not found then raise exception 'Item tidak ditemukan'; end if;
   o := pos.get_order(i.order_id);
   if o.status <> 'open' then raise exception 'Order sudah dibayar/dibatalkan. Gunakan batal order.'; end if;
-  if i.status = 'void' then raise exception 'Item sudah dibatalkan'; end if;
+  if i.status <> 'active' then raise exception 'Item sudah dibatalkan'; end if;
+  if i.ticket_no is null then raise exception 'Item ini belum dikirim ke dapur. Hapus saja dari draf.'; end if;
   if coalesce(trim(p_reason), '') = '' then raise exception 'Alasan pembatalan wajib diisi'; end if;
   if pos.approval_locked() then return pos.fail('Persetujuan owner dikunci 15 menit karena PIN salah berkali-kali'); end if;
   v_owner := pos.approve(p_owner_pin, s.id, 'batal item order #' || o.no);
@@ -1391,6 +1402,11 @@ begin
   if not exists (select 1 from pos.order_items where restaurant_id = s.restaurant_id and order_id = o.id and status = 'active') then
     raise exception 'Order tidak punya item aktif';
   end if;
+  -- Semua yang dibayar harus sudah dikirim ke dapur (tercatat di tiket).
+  if exists (select 1 from pos.order_items where restaurant_id = s.restaurant_id and order_id = o.id
+             and status = 'active' and ticket_no is null) then
+    raise exception 'Masih ada item yang belum dikonfirmasi dan dikirim ke dapur. Konfirmasi dulu sebelum bayar.';
+  end if;
   if p_method = 'tunai' then
     v_received := coalesce(p_amount_received, 0);
     if v_received < v_total then raise exception 'Uang yang diterima kurang dari total'; end if;
@@ -1436,15 +1452,47 @@ begin
       raise exception 'Shift order ini sudah ditutup. Order yang sudah dibayar di shift lama tidak bisa dibatalkan.';
     end if;
   end if;
-  if pos.approval_locked() then return pos.fail('Persetujuan owner dikunci 15 menit karena PIN salah berkali-kali'); end if;
-  v_owner := pos.approve(p_owner_pin, s.id, 'batal order #' || o.no);
-  if v_owner is null then return pos.fail('PIN owner salah'); end if;
+  -- Order yang belum ada satu pun item dikirim ke dapur (masih draf) boleh dibatalkan tanpa PIN owner.
+  if o.status = 'paid' or exists (select 1 from pos.order_items where restaurant_id = s.restaurant_id
+                                  and order_id = o.id and ticket_no is not null) then
+    if pos.approval_locked() then return pos.fail('Persetujuan owner dikunci 15 menit karena PIN salah berkali-kali'); end if;
+    v_owner := pos.approve(p_owner_pin, s.id, 'batal order #' || o.no);
+    if v_owner is null then return pos.fail('PIN owner salah'); end if;
+  end if;
   update pos.orders set status = 'void', void_reason = left(trim(p_reason), 200), voided_by = s.id,
     void_approved_by = v_owner, voided_at = now()
   where id = o.id and restaurant_id = s.restaurant_id;
   perform pos.log(s.id, 'order_batal', 'order', o.id::text, jsonb_build_object(
     'no', o.no, 'status_sebelum', o.status, 'nilai', coalesce(o.total, pos.order_subtotal(o.id) - o.discount),
-    'metode', o.payment_method, 'alasan', p_reason, 'disetujui', v_owner));
+    'metode', o.payment_method, 'alasan', p_reason, 'disetujui', v_owner, 'masih_draf', v_owner is null));
+  return pos.order_json(o.id);
+end $$;
+
+-- Ubah jumlah/catatan item yang masih draf (belum dikirim ke dapur). Jumlah 0 = hapus.
+-- Tidak perlu PIN owner karena dapur belum membuatnya, tapi tetap tercatat di log.
+create or replace function public.pos_order_item_update(p_token text, p_item_id uuid, p_qty int, p_note text) returns jsonb
+language plpgsql security definer set search_path = pos, extensions, public as $$
+declare s pos.staff; i pos.order_items; o pos.orders;
+begin
+  s := pos.auth(p_token);
+  select * into i from pos.order_items where id = p_item_id and restaurant_id = s.restaurant_id for update;
+  if not found or i.status <> 'active' then raise exception 'Item tidak ditemukan'; end if;
+  o := pos.get_order(i.order_id);
+  if o.status <> 'open' then raise exception 'Order sudah dibayar atau dibatalkan'; end if;
+  if i.ticket_no is not null then
+    raise exception 'Item ini sudah dikirim ke dapur. Pembatalan butuh PIN owner.';
+  end if;
+  if p_qty is null or p_qty < 0 or p_qty > 999 then raise exception 'Jumlah item tidak valid'; end if;
+  if p_qty = 0 then
+    update pos.order_items set status = 'removed' where id = i.id and restaurant_id = s.restaurant_id;
+    perform pos.log(s.id, 'item_hapus_draf', 'order', o.id::text, jsonb_build_object(
+      'no', o.no, 'item', i.name, 'qty', i.qty, 'nilai', i.price * i.qty));
+  else
+    update pos.order_items set qty = p_qty, note = left(coalesce(p_note, i.note), 200)
+    where id = i.id and restaurant_id = s.restaurant_id;
+    perform pos.log(s.id, 'item_ubah_draf', 'order', o.id::text, jsonb_build_object(
+      'no', o.no, 'item', i.name, 'qty_lama', i.qty, 'qty', p_qty, 'catatan', p_note));
+  end if;
   return pos.order_json(o.id);
 end $$;
 
@@ -1680,7 +1728,7 @@ begin
     where l.restaurant_id = s.restaurant_id
       and l.at >= pos.day_start(p_from) and l.at < pos.day_end(p_to)
       and l.action in ('item_batal', 'order_batal', 'diskon', 'struk_cetak_ulang', 'tiket_dapur_ulang',
-                       'persetujuan_gagal', 'login_gagal', 'login_email_gagal', 'stok_rusak', 'kas_keluar', 'kas_masuk',
+                       'persetujuan_gagal', 'login_gagal', 'login_email_gagal', 'item_hapus_draf', 'stok_rusak', 'kas_keluar', 'kas_masuk',
                        'perangkat_aktif', 'perangkat_cabut')), '[]'::jsonb);
 end $$;
 

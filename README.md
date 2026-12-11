@@ -17,7 +17,8 @@ Resto baru mendaftar sendiri di `/daftar`, lalu disetujui pemilik aplikasi di pa
 **Kasir dan dapur**
 - Login per pegawai dengan PIN. Logout otomatis setelah 5 menit tidak dipakai.
 - Order per meja/pelanggan, catatan per item (pedas, tanpa es).
-- **Tiket dapur tercetak otomatis** setiap order baru atau tambahan item, bernomor (`#12-1`, `#12-2` untuk tambahan). Layar Dapur juga menampilkan antrian.
+- **Order bisa disimpan sebagai draf** selama pelanggan masih mungkin mengubah pesanan. Item draf bisa diubah/dihapus tanpa PIN owner (tetap tercatat). Order tidak bisa dibayar sebelum dikonfirmasi dan dikirim ke dapur.
+- **Tiket dapur tercetak** saat order dikonfirmasi, dan setiap tambahan item yang dikonfirmasi, bernomor (`#12-1`, `#12-2` untuk tambahan). Layar Dapur juga menampilkan antrian.
 - Pembayaran tunai (dengan kembalian), QRIS, transfer, debit. **Struk tercetak otomatis** setelah bayar.
 - Buka/tutup shift dengan **hitung buta**: kasir menghitung laci tanpa melihat jumlah seharusnya.
 - Kas masuk/keluar di luar penjualan (beli es batu, setor ke owner) wajib dicatat dengan alasan.
