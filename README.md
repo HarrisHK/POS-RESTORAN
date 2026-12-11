@@ -54,11 +54,14 @@ Butuh akun gratis di [Supabase](https://supabase.com) (database) dan [Vercel](ht
 ### 3. Isi data awal (login sebagai owner)
 1. **Pengaturan**: nama, alamat, telepon restoran untuk struk. Atur lebar kertas printer dan coba **Tes cetak**.
 2. **Bahan**: daftar bahan baku dengan satuan kecil (gram, ml, butir, porsi).
-3. **Menu**: menu, harga, dan resep per porsi.
+3. **Menu**: menu, harga, dan resep per porsi. Untuk menu yang banyak, pakai **Impor dari Excel** (template bisa diunduh di dialog itu).
 4. **Pegawai**: tambah setiap pegawai dengan PIN masing-masing.
 5. **Stok**: lakukan stok opname pertama untuk mengisi stok awal.
 
-### Printer struk
+#### Memperbarui aplikasi
+Vercel otomatis memasang versi terbaru setiap ada perubahan di repo. Jika pembaruan menyebut **"perlu update database"**, buka Supabase > SQL Editor, tempel ulang seluruh isi `supabase/schema.sql`, lalu Run. File ini aman dijalankan berulang kali: data yang ada tidak terhapus.
+
+## Printer struk
 Aplikasi mencetak lewat dialog cetak browser, ukuran 58 mm atau 80 mm.
 - **Laptop/PC**: pasang driver printer thermal, lalu pilih printer tersebut di dialog cetak. Atur margin "Tidak ada" dan matikan header/footer. Di Chrome, jalankan dengan opsi `--kiosk-printing` agar langsung tercetak tanpa dialog.
 - **Tablet Android + printer Bluetooth**: pasang aplikasi layanan cetak (misalnya RawBT), sambungkan printer, lalu pilih di dialog cetak.

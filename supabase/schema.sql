@@ -663,6 +663,71 @@ begin
   return jsonb_build_object('ok', true);
 end $$;
 
+-- Impor banyak bahan dan menu sekaligus (dari file Excel/CSV). Owner saja.
+-- Dicocokkan berdasarkan nama (huruf besar/kecil diabaikan): yang sudah ada
+-- diperbarui, yang belum ada ditambahkan. Semua atau tidak sama sekali.
+-- p_ingredients: [{name, unit, min_stock}]
+-- p_menu: [{name, category, price, recipe: [{ingredient, qty}] | null}]
+create or replace function public.pos_menu_import(p_token text, p_ingredients jsonb, p_menu jsonb) returns jsonb
+language plpgsql security definer set search_path = pos, extensions, public as $$
+declare s pos.staff; it jsonb; r jsonb; v_id uuid; v_ing uuid; v_old bigint;
+  n_ing_new int := 0; n_ing_upd int := 0; n_menu_new int := 0; n_menu_upd int := 0; n_price int := 0;
+begin
+  s := pos.auth(p_token);
+  perform pos.require_owner(s);
+  for it in select * from jsonb_array_elements(coalesce(p_ingredients, '[]'::jsonb)) loop
+    if coalesce(trim(it->>'name'), '') = '' or coalesce(trim(it->>'unit'), '') = '' then
+      raise exception 'Bahan "%" : nama dan satuan wajib diisi', coalesce(it->>'name', '');
+    end if;
+    select id into v_id from pos.ingredients where lower(name) = lower(trim(it->>'name')) order by active desc limit 1;
+    if v_id is null then
+      insert into pos.ingredients (name, unit, min_stock) values (trim(it->>'name'), trim(it->>'unit'), coalesce((it->>'min_stock')::numeric, 0));
+      n_ing_new := n_ing_new + 1;
+    else
+      update pos.ingredients set unit = trim(it->>'unit'), active = true,
+        min_stock = coalesce((it->>'min_stock')::numeric, min_stock) where id = v_id;
+      n_ing_upd := n_ing_upd + 1;
+    end if;
+  end loop;
+  for it in select * from jsonb_array_elements(coalesce(p_menu, '[]'::jsonb)) loop
+    if coalesce(trim(it->>'name'), '') = '' then raise exception 'Ada menu tanpa nama'; end if;
+    if (it->>'price') is null or (it->>'price')::bigint < 0 then raise exception 'Harga menu "%" tidak valid', it->>'name'; end if;
+    select id, price into v_id, v_old from pos.menu_items where lower(name) = lower(trim(it->>'name')) order by active desc limit 1;
+    if v_id is null then
+      insert into pos.menu_items (name, category, price)
+      values (trim(it->>'name'), coalesce(nullif(trim(it->>'category'), ''), 'Lainnya'), (it->>'price')::bigint)
+      returning id into v_id;
+      n_menu_new := n_menu_new + 1;
+    else
+      update pos.menu_items set price = (it->>'price')::bigint, active = true,
+        category = coalesce(nullif(trim(it->>'category'), ''), category) where id = v_id;
+      n_menu_upd := n_menu_upd + 1;
+      if v_old <> (it->>'price')::bigint then
+        n_price := n_price + 1;
+        perform pos.log(s.id, 'menu_ubah', 'menu', v_id::text, jsonb_build_object(
+          'nama', it->>'name', 'harga_lama', v_old, 'harga_baru', (it->>'price')::bigint, 'lewat', 'impor'));
+      end if;
+    end if;
+    if jsonb_typeof(it->'recipe') = 'array' then
+      delete from pos.recipes where menu_item_id = v_id;
+      for r in select * from jsonb_array_elements(it->'recipe') loop
+        select id into v_ing from pos.ingredients where lower(name) = lower(trim(r->>'ingredient')) and active limit 1;
+        if v_ing is null then
+          raise exception 'Resep menu "%": bahan "%" tidak ada di daftar bahan', it->>'name', r->>'ingredient';
+        end if;
+        if (r->>'qty')::numeric <= 0 then raise exception 'Resep menu "%": jumlah % harus lebih dari 0', it->>'name', r->>'ingredient'; end if;
+        insert into pos.recipes (menu_item_id, ingredient_id, qty) values (v_id, v_ing, (r->>'qty')::numeric)
+        on conflict (menu_item_id, ingredient_id) do update set qty = excluded.qty;
+      end loop;
+    end if;
+  end loop;
+  perform pos.log(s.id, 'impor_menu', null, null, jsonb_build_object(
+    'bahan_baru', n_ing_new, 'bahan_diperbarui', n_ing_upd, 'menu_baru', n_menu_new,
+    'menu_diperbarui', n_menu_upd, 'harga_berubah', n_price));
+  return jsonb_build_object('bahan_baru', n_ing_new, 'bahan_diperbarui', n_ing_upd, 'menu_baru', n_menu_new,
+    'menu_diperbarui', n_menu_upd, 'harga_berubah', n_price);
+end $$;
+
 -- ---------------------------------------------------------------------
 -- API: order, dapur, pembayaran, struk
 -- ---------------------------------------------------------------------

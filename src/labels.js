@@ -10,7 +10,7 @@ export const ACTION_LABEL = {
   menu_tambah: 'Tambah menu', menu_ubah: 'Ubah menu', resep_ubah: 'Ubah resep',
   bahan_tambah: 'Tambah bahan', bahan_ubah: 'Ubah bahan',
   pegawai_tambah: 'Tambah pegawai', pegawai_ubah: 'Ubah pegawai', owner_dibuat: 'Owner dibuat',
-  pengaturan_ubah: 'Ubah pengaturan',
+  pengaturan_ubah: 'Ubah pengaturan', impor_menu: 'Impor menu dari Excel',
 }
 
 const KEY_LABEL = {

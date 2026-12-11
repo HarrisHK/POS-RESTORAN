@@ -149,6 +149,23 @@ begin
   begin perform pos_me(owner_tok); exception when others then denied := true; end;
   assert denied, 'sesi harus dicabut setelah logout';
 
+  -- Impor menu: owner login lagi
+  owner_tok := pos_login(owner_id, '111111')->>'token';
+  r := pos_menu_import(owner_tok,
+    '[{"name":"Ayam","unit":"potong","min_stock":5},{"name":"beras","unit":"gram"}]',
+    '[{"name":"Ayam Goreng","category":"Makanan","price":18000,"recipe":[{"ingredient":"Ayam","qty":1},{"ingredient":"Beras","qty":150}]},
+      {"name":"nasi goreng","category":"","price":22000,"recipe":null}]');
+  assert (r->>'menu_baru')::int = 1 and (r->>'menu_diperbarui')::int = 1 and (r->>'harga_berubah')::int = 1, 'impor menu salah: ' || r::text;
+  assert (r->>'bahan_baru')::int = 1 and (r->>'bahan_diperbarui')::int = 1, 'impor bahan salah: ' || r::text;
+  r := pos_menu_list(owner_tok);
+  assert (select jsonb_array_length(e->'recipe') from jsonb_array_elements(r) e where e->>'name' = 'Nasi Goreng') = 2, 'resep lama harus tetap jika kolom resep kosong';
+  assert (select (e->>'price')::int from jsonb_array_elements(r) e where e->>'name' = 'Nasi Goreng') = 22000, 'harga baru';
+  denied := false;
+  begin perform pos_menu_import(owner_tok, '[]', '[{"name":"X","price":1000,"recipe":[{"ingredient":"Tidak Ada","qty":1}]}]');
+  exception when others then denied := true; end;
+  assert denied, 'bahan resep tak dikenal harus ditolak';
+  assert not exists (select 1 from jsonb_array_elements(pos_menu_list(owner_tok)) e where e->>'name' = 'X'), 'impor gagal harus batal semua';
+
   raise notice 'SEMUA UJI LULUS';
 end $$;
 

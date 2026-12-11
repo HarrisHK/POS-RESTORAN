@@ -2,14 +2,21 @@ import React, { useState } from 'react'
 import { rpc } from '../api.js'
 import { rp, num } from '../format.js'
 import { useLoad, Err, Modal, MoneyInput } from '../components/ui.jsx'
+import ImportMenu from './ImportMenu.jsx'
 
 export default function Menu() {
   const menu = useLoad(() => rpc('pos_menu_list'), [])
   const ings = useLoad(() => rpc('pos_ingredient_list'), [])
   const [edit, setEdit] = useState(null)
+  const [importing, setImporting] = useState(false)
   return (
     <div className="card">
-      <div className="row between"><h3>Menu & resep</h3><button className="primary" onClick={() => setEdit({ name: '', category: '', price: '', active: true, recipe: [] })}>+ Menu baru</button></div>
+      <div className="row between wrap gap"><h3>Menu & resep ({(menu.data || []).length})</h3>
+        <div className="row gap">
+          <button onClick={() => setImporting(true)}>Impor dari Excel</button>
+          <button className="primary" onClick={() => setEdit({ name: '', category: '', price: '', active: true, recipe: [] })}>+ Menu baru</button>
+        </div>
+      </div>
       <p className="muted small">Resep = bahan yang terpakai untuk 1 porsi. Stok bahan otomatis berkurang setiap menu terjual, jadi bisa dibandingkan dengan hasil belanja dan hitung fisik.</p>
       <Err>{menu.error}</Err>
       <table className="tbl">
@@ -24,6 +31,7 @@ export default function Menu() {
           ))}
         </tbody>
       </table>
+      {importing && <ImportMenu onClose={() => setImporting(false)} onDone={() => { menu.reload(); ings.reload() }} />}
       {edit && <MenuForm m={edit} ings={(ings.data || []).filter((g) => g.active)} onClose={() => setEdit(null)} onSaved={() => { setEdit(null); menu.reload() }} />}
     </div>
   )
