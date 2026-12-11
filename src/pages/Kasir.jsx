@@ -55,13 +55,13 @@ export default function Kasir({ me, goTo }) {
             title={mode === 'new' ? 'Order baru' : `Tambah item ke #${sel?.no}`}
             withLabel={mode === 'new'}
             onCancel={() => setMode(null)}
-            onSubmit={async (label, items) => {
+            onSubmit={async (label, items, send) => {
               setErr('')
               try {
                 const o = mode === 'new'
                   ? await rpc('pos_order_create', { p_label: label, p_items: items })
                   : await rpc('pos_order_add_items', { p_order_id: sel.id, p_items: items })
-                await sendToKitchen(o.id)
+                if (send) await sendToKitchen(o.id)
                 setMode(null)
                 await afterChange(o)
               } catch (e) { setErr(e.message) }
@@ -79,7 +79,7 @@ function OrderRow({ o, active, onClick }) {
   return (
     <button className={'order-row ' + o.status + (active ? ' active' : '')} onClick={onClick}>
       <span><strong>#{o.no}</strong> {o.label}</span>
-      <span className="small">{o.status === 'void' ? 'BATAL' : rp(o.total)} · {time(o.created_at)}</span>
+      <span className="small">{o.status === 'void' ? 'BATAL' : rp(o.total)} · {time(o.created_at)}{o.status === 'open' && o.pending > 0 ? ' · DRAF' : ''}</span>
     </button>
   )
 }
@@ -98,6 +98,11 @@ function Cart({ menu, title, withLabel, onSubmit, onCancel }) {
   })
   const upd = (i, patch) => setCart((c) => c.map((x, j) => (j === i ? { ...x, ...patch } : x)).filter((x) => x.qty > 0))
   const total = cart.reduce((s, x) => s + x.price * x.qty, 0)
+  const submit = async (send) => {
+    setBusy(true)
+    await onSubmit(label, cart.map(({ menu_item_id, qty, note }) => ({ menu_item_id, qty, note })), send)
+    setBusy(false)
+  }
 
   return (
     <div className="cart-wrap">
@@ -126,11 +131,12 @@ function Cart({ menu, title, withLabel, onSubmit, onCancel }) {
         ))}
         {cart.length === 0 && <p className="muted">Ketuk menu untuk menambah.</p>}
         <div className="row between total"><span>Total</span><strong>{rp(total)}</strong></div>
-        <div className="row gap">
+        <p className="muted small">Simpan sebagai draf kalau pelanggan masih mungkin mengubah pesanan. Dapur baru menerima pesanan setelah dikonfirmasi.</p>
+        <div className="row gap wrap">
           <button onClick={onCancel}>Batal</button>
-          <button className="primary grow" disabled={!cart.length || busy}
-            onClick={async () => { setBusy(true); await onSubmit(label, cart.map(({ menu_item_id, qty, note }) => ({ menu_item_id, qty, note }))); setBusy(false) }}>
-            {busy ? 'Mengirim...' : 'Kirim ke dapur'}
+          <button className="grow" disabled={!cart.length || busy} onClick={() => submit(false)}>Simpan draf</button>
+          <button className="primary grow" disabled={!cart.length || busy} onClick={() => submit(true)}>
+            {busy ? 'Memproses...' : 'Konfirmasi & kirim ke dapur'}
           </button>
         </div>
       </div>
@@ -143,6 +149,11 @@ function OrderDetail({ o, me, onAdd, onChanged }) {
   const [err, setErr] = useState('')
   const act = async (fn) => { setErr(''); try { await fn() } catch (e) { setErr(e.message) } }
   const isOpen = o.status === 'open'
+  const isDraft = isOpen && o.items.every((i) => i.ticket_no == null)
+  const updDraft = (i, qty, note) => act(async () => {
+    const r = await rpc('pos_order_item_update', { p_item_id: i.id, p_qty: qty, p_note: note ?? i.note })
+    await onChanged(r)
+  })
 
   return (
     <div className="card">
@@ -155,11 +166,30 @@ function OrderDetail({ o, me, onAdd, onChanged }) {
         <tbody>
           {o.items.map((i) => (
             <tr key={i.id} className={i.status === 'void' ? 'void' : ''}>
-              <td>{i.qty}×</td>
-              <td>{i.name}{i.note && <div className="small muted">{i.note}</div>}{i.status === 'void' && <div className="small">Batal: {i.void_reason}</div>}</td>
+              <td className="nowrap">
+                {isOpen && i.status === 'active' && i.ticket_no == null ? (
+                  <span className="row gap">
+                    <button className="small" onClick={() => updDraft(i, i.qty - 1)}>−</button>
+                    <span>{i.qty}</span>
+                    <button className="small" onClick={() => updDraft(i, i.qty + 1)}>+</button>
+                  </span>
+                ) : `${i.qty}×`}
+              </td>
+              <td>
+                {i.name}
+                {isOpen && i.status === 'active' && i.ticket_no == null && <span className="badge open"> draf</span>}
+                {i.note && <div className="small muted">{i.note}</div>}
+                {i.status === 'void' && <div className="small">Batal: {i.void_reason}</div>}
+              </td>
               <td className="r">{rp(i.qty * i.price)}</td>
-              <td className="r">
-                {isOpen && i.status === 'active' && <button className="ghost small" onClick={() => setDialog({ type: 'voidItem', item: i })}>Batal</button>}
+              <td className="r nowrap">
+                {isOpen && i.status === 'active' && i.ticket_no == null && (
+                  <>
+                    <button className="ghost small" onClick={() => { const n = window.prompt('Catatan untuk ' + i.name, i.note || ''); if (n !== null) updDraft(i, i.qty, n) }}>Catatan</button>
+                    <button className="ghost small" onClick={() => updDraft(i, 0)}>Hapus</button>
+                  </>
+                )}
+                {isOpen && i.status === 'active' && i.ticket_no != null && <button className="ghost small" onClick={() => setDialog({ type: 'voidItem', item: i })}>Batal</button>}
               </td>
             </tr>
           ))}
@@ -170,15 +200,23 @@ function OrderDetail({ o, me, onAdd, onChanged }) {
       <div className="row between total"><span>Total</span><strong>{rp(o.total)}</strong></div>
       {o.status === 'void' && <p className="error">Dibatalkan: {o.void_reason}</p>}
       <Err>{err}</Err>
+      {isOpen && o.pending > 0 && (
+        <div className="warn-box">
+          {o.pending} item belum dikirim ke dapur. Pastikan pesanan pelanggan sudah lengkap, lalu konfirmasi.
+          <button className="primary full big" onClick={() => act(async () => { await sendToKitchen(o.id); await onChanged(o) })}>
+            Konfirmasi & kirim ke dapur
+          </button>
+        </div>
+      )}
       <div className="actions">
-        {isOpen && <button className="primary big" onClick={() => setDialog({ type: 'pay' })}>Bayar</button>}
+        {isOpen && <button className="primary big" disabled={o.pending > 0} title={o.pending > 0 ? 'Konfirmasi ke dapur dulu' : ''} onClick={() => setDialog({ type: 'pay' })}>Bayar</button>}
         {isOpen && <button onClick={onAdd}>+ Tambah item</button>}
         {isOpen && <button onClick={() => setDialog({ type: 'discount' })}>Diskon</button>}
         <button onClick={() => act(async () => { printReceipt(await rpc('pos_receipt', { p_order_id: o.id })); await onChanged(o) })}>
           {o.receipt_prints > 0 ? 'Cetak ulang struk' : isOpen ? 'Cetak tagihan' : 'Cetak struk'}
         </button>
-        {isOpen && <button onClick={() => act(async () => printKitchenTicket(await rpc('pos_kitchen_reprint', { p_order_id: o.id })))}>Cetak ulang tiket dapur</button>}
-        {o.status !== 'void' && <button className="danger" onClick={() => setDialog({ type: 'void' })}>Batalkan order</button>}
+        {isOpen && !isDraft && <button onClick={() => act(async () => printKitchenTicket(await rpc('pos_kitchen_reprint', { p_order_id: o.id })))}>Cetak ulang tiket dapur</button>}
+        {o.status !== 'void' && <button className="danger" onClick={() => setDialog({ type: isDraft ? 'voidDraft' : 'void' })}>Batalkan order</button>}
       </div>
 
       {dialog?.type === 'pay' && <PayDialog o={o} onClose={() => setDialog(null)} onPaid={onChanged} />}
@@ -198,8 +236,27 @@ function OrderDetail({ o, me, onAdd, onChanged }) {
             await onChanged(r)
           }} />
       )}
+      {dialog?.type === 'voidDraft' && <VoidDraftDialog o={o} onClose={() => setDialog(null)} onChanged={onChanged} />}
       {dialog?.type === 'discount' && <DiscountDialog o={o} onClose={() => setDialog(null)} onChanged={onChanged} />}
     </div>
+  )
+}
+
+// Order yang belum dikirim ke dapur: batal cukup dengan alasan, tanpa PIN owner (tetap tercatat).
+function VoidDraftDialog({ o, onClose, onChanged }) {
+  const [reason, setReason] = useState('')
+  const [err, setErr] = useState('')
+  return (
+    <Modal title={`Batalkan draf order #${o.no}`} onClose={onClose}>
+      <p className="muted small">Order ini belum dikirim ke dapur, jadi tidak perlu PIN owner. Pembatalan tetap tercatat di laporan.</p>
+      <label>Alasan<input value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Wajib diisi" autoFocus /></label>
+      <Err>{err}</Err>
+      <button className="danger full" disabled={!reason.trim()} onClick={async () => {
+        setErr('')
+        try { await onChanged(await rpc('pos_order_void', { p_order_id: o.id, p_reason: reason.trim(), p_owner_pin: null })); onClose() }
+        catch (e) { setErr(e.message) }
+      }}>Batalkan order</button>
+    </Modal>
   )
 }
 

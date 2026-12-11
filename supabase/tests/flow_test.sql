@@ -141,8 +141,21 @@ begin
   -- Order 2 QRIS (dibiarkan terbuka dulu untuk uji antar resto), order 3 dibatalkan
   o2 := pos_order_create(kasir_tok, 'Bungkus', jsonb_build_array(jsonb_build_object('menu_item_id', nasgor, 'qty', 1)));
   a_item := (o2->'items'->0->>'id')::uuid;
-  o3 := pos_order_create(kasir_tok, 'Meja 3', jsonb_build_array(jsonb_build_object('menu_item_id', teh, 'qty', 1)));
-  r := pos_order_void(kasir_tok, (o3->>'id')::uuid, 'pelanggan pergi', '111111');
+  r := pos_kitchen_ticket(kasir_tok, (o2->>'id')::uuid);
+  assert (r->>'ticket_no')::int = 1, 'tiket order 2';
+  -- Draf: order disimpan tanpa dikirim ke dapur, pelanggan masih boleh ganti pesanan
+  o3 := pos_order_create(kasir_tok, 'Meja 3', jsonb_build_array(
+    jsonb_build_object('menu_item_id', teh, 'qty', 1), jsonb_build_object('menu_item_id', nasgor, 'qty', 1)));
+  assert (o3->>'pending')::int = 2, 'item baru harus berstatus draf';
+  denied := false; begin perform pos_order_pay(kasir_tok, (o3->>'id')::uuid, 'qris', null, null); exception when others then denied := sqlerrm like '%belum dikonfirmasi%'; end;
+  assert denied, 'order draf tidak boleh dibayar sebelum dikirim ke dapur';
+  o3 := pos_order_item_update(kasir_tok, (select (e->>'id')::uuid from jsonb_array_elements(o3->'items') e where e->>'name' = 'Es Teh'), 3, 'tanpa gula');
+  o3 := pos_order_item_update(kasir_tok, (select (e->>'id')::uuid from jsonb_array_elements(o3->'items') e where e->>'name' = 'Nasi Goreng'), 0, null);
+  assert jsonb_array_length(o3->'items') = 1 and (o3->>'total')::bigint = 15000, 'ubah/hapus draf: ' || o3::text;
+  denied := false; begin perform pos_order_void_item(kasir_tok, (o3->'items'->0->>'id')::uuid, 'x', '111111'); exception when others then denied := true; end;
+  assert denied, 'item draf dihapus lewat ubah draf, bukan batal item';
+  -- Order yang belum dikirim ke dapur boleh dibatalkan tanpa PIN owner
+  r := pos_order_void(kasir_tok, (o3->>'id')::uuid, 'pelanggan pergi', null);
   assert r->>'status' = 'void', 'order 3 harus void';
 
   -- ================= Resto B: tidak boleh menyentuh data resto A =================
@@ -181,6 +194,8 @@ begin
   denied := false; begin perform pos_order_void_item(b_tok, a_item, 'x', '111111'); exception when others then denied := true; end;
   assert denied, 'B bisa batalkan item A';
   denied := false; begin perform pos_order_void(b_tok, (o2->>'id')::uuid, 'x', '111111'); exception when others then denied := true; end;
+  denied := false; begin perform pos_order_item_update(b_tok, a_item, 0, null); exception when others then denied := true; end;
+  assert denied, 'B bisa hapus item draf A';
   assert denied, 'B bisa batalkan order A';
   denied := false; begin perform pos_receipt(b_tok, (o2->>'id')::uuid); exception when others then denied := true; end;
   assert denied, 'B bisa cetak struk A';
@@ -213,8 +228,12 @@ begin
   r := pos_order_void_item(kasir_tok, a_item, 'uji', '777777');
   assert r->>'ok' = 'false', 'PIN owner B tidak boleh menyetujui di resto A';
 
-  -- Kembali ke resto A: lanjutkan alur
+  -- Kembali ke resto A: konfirmasi ke dapur, lalu bayar
+  denied := false; begin perform pos_order_item_update(kasir_tok, a_item, 5, null); exception when others then denied := true; end;
+  assert denied, 'item yang sudah dikirim ke dapur tidak boleh diubah tanpa PIN';
   perform pos_order_pay(kasir_tok, (o2->>'id')::uuid, 'qris', null, 'ref123');
+  denied := false; begin perform pos_kitchen_ticket(kasir_tok, (o2->>'id')::uuid); exception when others then denied := true; end;
+  assert denied, 'tiket dapur untuk order lunas harus ditolak';
 
   -- Stok: beras 5000 - 3*150 = 4550, telur 30 - 3 = 27
   r := pos_ingredient_list(kasir_tok);
