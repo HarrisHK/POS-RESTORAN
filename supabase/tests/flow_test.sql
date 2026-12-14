@@ -268,6 +268,29 @@ begin
   assert (select (e->>'opname')::numeric from jsonb_array_elements(r) e where e->>'name' = 'Telur') = -2, 'selisih opname telur salah';
   assert (select (e->>'opname_value')::numeric from jsonb_array_elements(r) e where e->>'name' = 'Telur') = -4000, 'nilai selisih salah';
 
+  -- Dashboard: daftar pembatalan/diskon/cetak ulang + rincian transaksi
+  r := pos_report_events(owner_tok, current_date - 1, current_date + 1);
+  assert (select count(*) from jsonb_array_elements(r) e where e->>'action' = 'item_batal'
+          and e->>'approved_by' is not null and (e->>'order_id')::uuid = (o1->>'id')::uuid) = 1, 'event batal item: ' || r::text;
+  assert (select count(*) from jsonb_array_elements(r) e where e->>'action' = 'order_batal'
+          and (e->>'order_id')::uuid = (o3->>'id')::uuid) = 1, 'event batal order';
+  assert (select count(*) from jsonb_array_elements(r) e where e->>'action' = 'item_hapus_draf') = 1, 'event hapus draf';
+  assert (select count(*) from jsonb_array_elements(r) e where e->>'action' = 'persetujuan_gagal') >= 1, 'event PIN owner salah';
+  r := pos_order_detail(owner_tok, (o1->>'id')::uuid);
+  assert r->>'discount_approved_by' is not null and r->>'discount_by' is not null, 'rincian diskon: ' || r::text;
+  assert (select count(*) from jsonb_array_elements(r->'all_items') e where e->>'status' = 'void'
+          and e->>'void_approved_by' is not null and e->>'voided_by' is not null) = 1, 'rincian item batal';
+  assert (select count(*) from jsonb_array_elements(r->'timeline') e where e->>'action' = 'persetujuan_gagal') = 1, 'timeline PIN salah: ' || (r->'timeline')::text;
+  assert (select count(*) from jsonb_array_elements(r->'timeline') e where e->>'action' = 'bayar') = 1, 'timeline bayar';
+  r := pos_order_detail(owner_tok, (o3->>'id')::uuid);
+  assert (select count(*) from jsonb_array_elements(r->'all_items') e where e->>'status' = 'removed') = 1, 'rincian item draf dihapus';
+  assert r->>'voided_by' is not null and r->>'void_approved_by' is null, 'rincian batal order draf';
+  denied := false; begin perform pos_order_detail(kasir_tok, (o1->>'id')::uuid); exception when others then denied := true; end;
+  assert denied, 'kasir tidak boleh lihat rincian owner';
+  denied := false; begin perform pos_order_detail(b_tok, (o1->>'id')::uuid); exception when others then denied := true; end;
+  assert denied, 'resto B tidak boleh lihat rincian order A';
+  assert jsonb_array_length(pos_report_events(b_tok, current_date - 1, current_date + 1)) = 0, 'event resto B harus kosong';
+
   -- Kasir tidak boleh lihat laporan
   denied := false;
   begin perform pos_report_summary(kasir_tok, current_date, current_date);

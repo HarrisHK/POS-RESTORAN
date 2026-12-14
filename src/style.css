@@ -218,3 +218,27 @@ button.link { background: none; border: none; padding: 0; color: var(--primary);
 .clear-input input { width: 100%; padding-right: 40px; margin: 0; }
 .clear-input .clear-x { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); width: 32px; height: 32px; min-height: 0; padding: 0; border: none; border-radius: 50%; background: var(--line); color: var(--text); font-size: 18px; line-height: 1; cursor: pointer; }
 .menu-filter .clear-input { flex: 1 1 auto; min-width: 0; }
+
+/* Dashboard: pembatalan & kejadian, rincian order */
+.tile-btn { display: block; width: 100%; text-align: left; font: inherit; color: inherit; cursor: pointer; min-height: 0; }
+.tile-btn:active { transform: scale(.98); }
+.tile-link, .ev-link { color: var(--primary); margin-top: 4px; }
+#kejadian { scroll-margin-top: 70px; }
+.ev-list { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
+.ev { display: block; width: 100%; text-align: left; background: #fff; border: 1px solid var(--line); border-left: 4px solid var(--warn); border-radius: 8px; padding: 10px 12px; min-height: 0; color: inherit; }
+button.ev { cursor: pointer; }
+.ev-order_batal, .ev-item_batal, .ev-pin_salah { border-left-color: var(--danger); }
+.ev-cetak_ulang, .ev-item_hapus_draf { border-left-color: #c7cdc9; }
+.od-alert { background: var(--warn-bg); border-radius: 8px; padding: 8px 10px; margin: 10px 0; font-size: 14px; }
+.od-alert.bad { background: #fdecea; }
+.od-info { margin: 10px 0; display: grid; gap: 3px; }
+.od-item { border-bottom: 1px solid var(--line); padding: 8px 0; }
+.od-item.gone .od-name { text-decoration: line-through; color: var(--muted); }
+.badge.muted-badge { background: #eee; color: var(--muted); }
+.od-item .badge { font-size: 11px; padding: 1px 7px; white-space: nowrap; }
+.od-total { padding: 8px 0; display: grid; gap: 2px; }
+.od-tl { display: grid; grid-template-columns: auto 1fr; gap: 10px; padding: 6px 0; border-bottom: 1px dashed var(--line); }
+@media (max-width: 600px) {
+  .modal.wide { max-height: 96vh; }
+  .od-tl { grid-template-columns: 1fr; gap: 0; }
+}
