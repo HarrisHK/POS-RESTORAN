@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useCallback } from 'react'
+import React, { useEffect, useRef, useState, useCallback } from 'react'
 
 export function Modal({ title, onClose, children, wide }) {
   return (
@@ -20,6 +20,27 @@ export function PinPad({ value, onChange, onSubmit, max = 6 }) {
     else if (k === 'ok') onSubmit && onSubmit()
     else if (value.length < max) onChange(value + k)
   }
+  // Ketik PIN pakai keyboard (laptop/PC): angka, Backspace, Enter.
+  // Tidak memunculkan keyboard HP karena tidak memakai kolom input.
+  const pressRef = useRef(press)
+  pressRef.current = press
+  useEffect(() => {
+    const onKey = (e) => {
+      if (e.ctrlKey || e.metaKey || e.altKey) return
+      const t = e.target
+      if (t && (t.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(t.tagName))) return
+      let k = null
+      if (/^[0-9]$/.test(e.key)) k = e.key
+      else if (/^Numpad[0-9]$/.test(e.code)) k = e.code.slice(-1)
+      else if (e.key === 'Backspace' || e.key === 'Delete') k = 'del'
+      else if (e.key === 'Enter') k = 'ok'
+      if (!k) return
+      e.preventDefault()
+      pressRef.current(k)
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [])
   return (
     <div>
       <div className="pin-dots">{Array.from({ length: max }).map((_, i) => <span key={i} className={i < value.length ? 'on' : ''} />)}</div>
@@ -30,6 +51,7 @@ export function PinPad({ value, onChange, onSubmit, max = 6 }) {
           </button>
         ))}
       </div>
+      <p className="muted small pin-kbd-hint">Bisa juga ketik PIN pakai keyboard, lalu tekan Enter.</p>
     </div>
   )
 }
@@ -53,7 +75,8 @@ export function OwnerApproval({ title, needReason = true, extra, onSubmit, onClo
       {extra}
       {needReason && (
         <label>Alasan
-          <input value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Wajib diisi" autoFocus />
+          <input value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Wajib diisi" autoFocus
+            onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); e.currentTarget.blur() } }} />
         </label>
       )}
       <p className="muted small">Butuh persetujuan owner. Owner memasukkan PIN-nya sendiri.</p>
