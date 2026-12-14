@@ -3,6 +3,7 @@ import { rpc } from '../api.js'
 import { rp, num, dt, today, daysAgo, METHOD_LABEL } from '../format.js'
 import { useLoad, Err, DateRange } from '../components/ui.jsx'
 import { ACTION_LABEL, detailText } from '../labels.js'
+import OrderDetail from '../components/OrderDetail.jsx'
 
 const VIEWS = [
   ['shift', 'Shift & kas'], ['kejadian', 'Batal / diskon / cetak ulang'], ['stok', 'Rekonsiliasi stok'],
@@ -106,23 +107,18 @@ function Orders({ from, to }) {
         <tbody>
           {(r.data || []).map((o) => (
             <React.Fragment key={o.id}>
-              <tr className={o.status === 'void' ? 'void' : ''} onClick={() => setOpen(open === o.id ? null : o.id)} style={{ cursor: 'pointer' }}>
+              <tr className={o.status === 'void' ? 'void' : ''} onClick={() => setOpen(o.id)} style={{ cursor: 'pointer' }}>
                 <td>#{o.no}</td><td>{dt(o.created_at)}</td><td>{o.label}</td><td>{o.created_by}</td>
                 <td>{o.status === 'open' ? 'belum bayar' : o.status === 'paid' ? 'lunas' : 'BATAL'}</td>
                 <td className="r">{rp(o.total)}</td><td>{o.payment_method ? METHOD_LABEL[o.payment_method] : '-'}{o.payment_ref ? ` (${o.payment_ref})` : ''}</td>
                 <td className={o.receipt_prints > 1 ? 'warn' : ''}>{o.receipt_prints}×</td>
               </tr>
-              {open === o.id && (
-                <tr><td colSpan="8" className="small">
-                  {o.items.map((i) => <div key={i.id} className={i.status === 'void' ? 'neg' : ''}>{i.qty}× {i.name} {rp(i.qty * i.price)}{i.status === 'void' ? ` (BATAL: ${i.void_reason})` : ''}</div>)}
-                  {o.discount > 0 && <div>Diskon {rp(o.discount)}: {o.discount_reason}</div>}
-                  {o.void_reason && <div className="neg">Order batal: {o.void_reason}</div>}
-                </td></tr>
-              )}
             </React.Fragment>
           ))}
         </tbody>
       </table>
+      <p className="muted small">Ketuk salah satu order untuk melihat rincian lengkapnya.</p>
+      {open && <OrderDetail orderId={open} onClose={() => setOpen(null)} />}
     </div>
   )
 }

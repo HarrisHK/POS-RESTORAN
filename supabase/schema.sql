@@ -1787,6 +1787,71 @@ begin
       and o.created_at >= pos.day_start(p_from) and o.created_at < pos.day_end(p_to)), '[]'::jsonb);
 end $$;
 
+-- Dashboard owner: daftar pembatalan, diskon, hapus draf, cetak ulang, PIN salah.
+-- Tiap baris membawa id order supaya owner bisa membuka rincian transaksinya.
+create or replace function public.pos_report_events(p_token text, p_from date, p_to date) returns jsonb
+language plpgsql security definer set search_path = pos, extensions, public as $$
+declare s pos.staff;
+begin
+  s := pos.auth(p_token);
+  perform pos.require_owner(s);
+  return coalesce((select jsonb_agg(x) from (
+    select jsonb_build_object('id', l.id, 'at', l.at, 'action', l.action, 'by', st.name,
+      'approved_by', ap.name, 'order_id', o.id, 'order_no', coalesce(o.no, (l.details->>'no')::bigint),
+      'order_label', o.label, 'order_status', o.status, 'details', l.details) x
+    from pos.audit_log l
+    left join pos.staff st on st.id = l.staff_id
+    left join pos.staff ap on ap.restaurant_id = l.restaurant_id
+      and ap.id::text = l.details->>'disetujui'
+    left join pos.orders o on o.restaurant_id = l.restaurant_id and l.entity = 'order' and o.id::text = l.entity_id
+    where l.restaurant_id = s.restaurant_id
+      and l.at >= pos.day_start(p_from) and l.at < pos.day_end(p_to)
+      and l.action in ('order_batal', 'item_batal', 'diskon', 'item_hapus_draf', 'struk_cetak_ulang',
+                       'tiket_dapur_ulang', 'persetujuan_gagal', 'login_gagal')
+    order by l.at desc limit 1000) y), '[]'::jsonb);
+end $$;
+
+-- Rincian lengkap satu transaksi untuk owner: semua item (termasuk yang dihapus/dibatalkan),
+-- siapa membuat/membatalkan/menyetujui, shift, dan riwayat kejadian dari log audit.
+create or replace function public.pos_order_detail(p_token text, p_order_id uuid) returns jsonb
+language plpgsql security definer set search_path = pos, extensions, public as $$
+declare s pos.staff; o pos.orders;
+begin
+  s := pos.auth(p_token);
+  perform pos.require_owner(s);
+  select * into o from pos.orders where id = p_order_id and restaurant_id = s.restaurant_id;
+  if not found then raise exception 'Order tidak ditemukan'; end if;
+  return pos.order_json(o.id) || jsonb_build_object(
+    'voided_by', (select name from pos.staff where id = o.voided_by),
+    'void_approved_by', (select name from pos.staff where id = o.void_approved_by),
+    'discount_by', (select name from pos.staff where id = o.discount_by),
+    'discount_approved_by', (select name from pos.staff where id = o.discount_approved_by),
+    'shift', (select jsonb_build_object('opened_at', sh.opened_at, 'closed_at', sh.closed_at, 'opened_by', st.name)
+              from pos.shifts sh join pos.staff st on st.id = sh.opened_by where sh.id = o.shift_id),
+    'all_items', coalesce((
+      select jsonb_agg(jsonb_build_object(
+        'id', i.id, 'name', i.name, 'price', i.price, 'qty', i.qty, 'note', i.note, 'status', i.status,
+        'ticket_no', i.ticket_no, 'served_at', i.served_at, 'created_at', i.created_at, 'created_by', cb.name,
+        'void_reason', i.void_reason, 'voided_at', i.voided_at, 'voided_by', vb.name, 'void_approved_by', va.name
+      ) order by i.created_at, i.name)
+      from pos.order_items i
+      join pos.staff cb on cb.id = i.created_by
+      left join pos.staff vb on vb.id = i.voided_by
+      left join pos.staff va on va.id = i.void_approved_by
+      where i.restaurant_id = o.restaurant_id and i.order_id = o.id), '[]'::jsonb),
+    'timeline', coalesce((
+      select jsonb_agg(jsonb_build_object('at', l.at, 'action', l.action, 'by', st.name,
+        'approved_by', ap.name, 'details', l.details - 'items') order by l.at, l.id)
+      from pos.audit_log l
+      left join pos.staff st on st.id = l.staff_id
+      left join pos.staff ap on ap.restaurant_id = l.restaurant_id and ap.id::text = l.details->>'disetujui'
+      where l.restaurant_id = o.restaurant_id and l.at >= o.created_at - interval '1 minute'
+        and ((l.entity = 'order' and l.entity_id = o.id::text)
+          or (l.action = 'persetujuan_gagal' and l.details->>'untuk' in
+              ('batal order #' || o.no, 'batal item order #' || o.no, 'diskon order #' || o.no)))), '[]'::jsonb)
+  );
+end $$;
+
 -- ---------------------------------------------------------------------
 -- API: panel admin aplikasi (pemilik aplikasi, bukan owner resto)
 -- Admin hanya melihat ringkasan tiap resto, bukan isi transaksinya.

@@ -28,16 +28,18 @@ const KEY_LABEL = {
   sudah_ke_dapur: 'sudah ke dapur', tiket: 'tiket', subtotal: 'subtotal', peran: 'peran', aktif: 'aktif',
   perangkat: 'perangkat', email: 'email', email_lama: 'email lama', email_baru: 'email baru', admin: 'admin',
   status: 'status', status_lama: 'status lama', berlaku_sampai: 'berlaku sampai', berlaku_sampai_lama: 'berlaku sampai (lama)',
-  ganti_password: 'ganti password', zona_waktu: 'zona waktu', mode: 'mode', qty_lama: 'qty lama', catatan: 'catatan', masih_draf: 'masih draf',
+  ganti_password: 'ganti password', zona_waktu: 'zona waktu', mode: 'mode', qty_lama: 'qty lama', diskon_lama: 'diskon sebelumnya', catatan: 'catatan', masih_draf: 'masih draf',
 }
 const MONEY = new Set(['total', 'nilai', 'diterima', 'diskon', 'modal_awal', 'uang_dihitung', 'seharusnya', 'selisih', 'harga_lama', 'harga_baru', 'harga', 'subtotal', 'diskon_lama'])
+
+const STATUS_TEXT = { open: 'belum bayar', paid: 'lunas', void: 'batal' }
 
 export function detailText(d) {
   if (!d) return ''
   return Object.entries(d)
     .filter(([k, v]) => v !== null && v !== '' && !['items', 'disetujui', 'resep', 'hasil', 'ada_foto', 'ref'].includes(k))
     .map(([k, v]) => {
-      const val = MONEY.has(k) ? 'Rp ' + Number(v).toLocaleString('id-ID') : typeof v === 'boolean' ? (v ? 'ya' : 'tidak') : String(v)
+      const val = k === 'status' || k === 'status_sebelum' ? (STATUS_TEXT[v] || String(v)) : MONEY.has(k) ? 'Rp ' + Number(v).toLocaleString('id-ID') : typeof v === 'boolean' ? (v ? 'ya' : 'tidak') : String(v)
       return `${KEY_LABEL[k] || k}: ${val}`
     }).join(' · ')
 }
