@@ -56,6 +56,8 @@ code { background: #eee; padding: 1px 4px; border-radius: 4px; }
 .pin-dots span.on { background: var(--primary); }
 .pinpad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; max-width: 300px; margin: 0 auto; }
 .pinpad button { font-size: 22px; min-height: 58px; }
+.pin-kbd-hint { text-align: center; margin-top: 8px; }
+@media (hover: none) { .pin-kbd-hint { display: none; } }
 
 .chips { display: flex; gap: 6px; flex-wrap: wrap; margin: 8px 0; }
 .chips button { border-radius: 99px; }
